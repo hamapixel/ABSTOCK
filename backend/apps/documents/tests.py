@@ -60,3 +60,32 @@ class DocumentsTests(TestCase):
         self.assertTrue(Document.objects.get(pk=r.data["id"]).logo)
         self.assertEqual(self.client.get(f"/api/v1/documents/{r.data['id']}/pdf/").status_code,200)
         self.client.logout();self.assertIn(self.client.get("/api/v1/documents/").status_code,[401,403])
+
+    def test_complete_missing_branding_preserves_document(self):
+        from apps.accounts.models import SecurityEvent
+        from .models import Branding
+        sale=self.client.post("/api/v1/sales/",{"request_id":str(uuid4()),"paid":"100","tendered":"100","payment_mode":"ESPECES","customer_name":"Client","lines":[self.line()]},format="json")
+        self.assertEqual(sale.status_code,201,sale.data)
+        obj=Document.objects.get(sale_id=sale.data["id"])
+        original=(obj.reference,obj.issued_at,obj.total,obj.snapshot,obj.sale_id)
+        self.assertFalse(obj.logo)
+        for field in ("logo","header"):
+            buf=BytesIO();Image.new("RGB",(100,30),"blue").save(buf,format="PNG")
+            r=self.client.post(f"/api/v1/documents/settings/{field}/",{"file":SimpleUploadedFile("image.png",buf.getvalue())},format="multipart")
+            self.assertEqual(r.status_code,200,r.data)
+        url=f"/api/v1/documents/{obj.pk}/branding/"
+        self.assertEqual(self.client.post(url,{},format="json").status_code,400)
+        r=self.client.post(url,{"confirm":True},format="json")
+        self.assertEqual(r.status_code,200,r.data)
+        self.assertTrue(r.data["has_logo"]);self.assertTrue(r.data["has_header"])
+        obj.refresh_from_db()
+        self.assertEqual((obj.reference,obj.issued_at,obj.total,obj.snapshot,obj.sale_id),original)
+        initial_logo=bytes(obj.logo)
+        self.assertIn(b"/Subtype /Image",self.client.get(f"/api/v1/documents/{obj.pk}/pdf/").content)
+        Branding.objects.filter(pk=1).update(logo=None)
+        self.assertEqual(self.client.post(url,{"confirm":True},format="json").status_code,200)
+        obj.refresh_from_db();self.assertEqual(bytes(obj.logo),initial_logo)
+        self.assertEqual(SecurityEvent.objects.filter(action="document_branding_complete").count(),1)
+        self.assertEqual(Sale.objects.count(),1);self.assertEqual(Movement.objects.count(),1)
+        self.client.logout()
+        self.assertIn(self.client.post(url,{"confirm":True},format="json").status_code,[401,403])

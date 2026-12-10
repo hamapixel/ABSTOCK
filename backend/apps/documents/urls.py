@@ -6,5 +6,6 @@ urlpatterns=[
     path("documents/",views.documents),
     path("documents/<int:pk>/",views.detail),
     path("documents/<int:pk>/pdf/",views.pdf),
+    path("documents/<int:pk>/branding/",views.complete_branding),
     path("sales/<int:pk>/invoice/",views.sale_invoice),
 ]

@@ -7,7 +7,7 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework import serializers
 from apps.products.views import OwnerOnly
 from apps.products.photos import prepare_photo
-from apps.accounts.models import Profile
+from apps.accounts.models import Profile, SecurityEvent
 from .models import Document
 from .serializers import OfferInput,DocumentDetail,DocumentSummary
 from .services import branding,issue_offer
@@ -93,3 +93,23 @@ def pdf(request,pk):
     result["Content-Disposition"]=f'{disposition}; filename="{obj.reference}.pdf"'
     result["Cache-Control"]="private, no-store"
     return result
+
+@api_view(["POST"])
+@permission_classes([OwnerOnly])
+def complete_branding(request,pk):
+    if not isinstance(request.data,dict) or request.data.get("confirm") is not True:
+        return Response({"error":"Confirmation obligatoire."},status=400)
+    with transaction.atomic():
+        Profile.objects.select_for_update().get(user=request.user)
+        obj=Document.objects.select_for_update().filter(pk=pk).first()
+        if obj is None: return Response({"error":"Document introuvable."},status=404)
+        b=branding()
+        fields=[]
+        for field in ("logo","header"):
+            if not getattr(obj,field) and getattr(b,field):
+                setattr(obj,field,getattr(b,field))
+                fields.append(field)
+        if fields:
+            obj.save(update_fields=fields)
+            SecurityEvent.objects.create(actor=request.user,action="document_branding_complete",target=obj.reference+":"+",".join(fields))
+    return Response(DocumentDetail(obj).data)
