@@ -1,6 +1,7 @@
 import { useEffect,useState,type FormEvent } from 'react';
 import { Archive, ArrowDownToLine, ArrowUpFromLine, ChevronLeft, ChevronRight, Eye, Layers, PackagePlus, Pencil, Plus, Search } from 'lucide-react';
 import ProductForm from './ProductForm';
+import { confirmArchive, showArchiveSuccess } from './dialogs';
 import { request,errorText,explain } from './client';
 import { draftFrom,money,quantity,blank,type Draft,type Product,type Page,type Unit } from './types';
 type View='list'|'single'|'batch'|'edit'|'detail'|'import'|'units';
@@ -14,7 +15,7 @@ export default function Products(){
  function go(v:View){setError('');setNotice('');setInitial(undefined);setView(v);}
  function done(){setView('list');setRefresh(x=>x+1);setPage(1);setNotice('Enregistrement réussi.');setError('');}
  async function open(p:Product,v:'detail'|'edit'){setError('');try{const x=await request<Product>('products/'+p.id+'/');setSelected(x);setView(v);}catch(e){setError(errorText(e));}}
- async function archive(p:Product){if(!window.confirm(p.active?'Archiver ce produit ? Son historique sera conservé.':'Réactiver ce produit ?'))return;setBusy(true);try{await request('products/'+p.id+'/','PATCH',{active:!p.active});done();}catch(e){setError(errorText(e));}finally{setBusy(false);}}
+ async function archive(p:Product){if(busy)return;setBusy(true);try{if(!await confirmArchive(p))return;await request('products/'+p.id+'/','PATCH',{active:!p.active});done();setNotice(p.active?'Produit archivé.':'Produit réactivé.');void showArchiveSuccess(p.active);}catch(e){setError(errorText(e));}finally{setBusy(false);}}
  async function parse(e:FormEvent){e.preventDefault();if(!file||busy)return;setBusy(true);setError('');setPreview(null);try{const fd=new FormData();fd.append('file',file);setPreview(await request('products/import-preview/','POST',fd));}catch(e){setError(errorText(e));}finally{setBusy(false);}}
  async function createUnit(e:FormEvent){e.preventDefault();setBusy(true);setError('');try{await request('units/','POST',{name:unitName,fractional});setUnitName('');setFractional(false);setRefresh(v=>v+1);setNotice('Unité ajoutée.');}catch(e){setError(errorText(e));}finally{setBusy(false);}}
  const pages=Math.max(1,Math.ceil((data?.count??0)/25));
