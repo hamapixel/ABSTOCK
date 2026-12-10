@@ -53,6 +53,9 @@ def movements(request):
         try: obj,created=record(ser.validated_data,request.user)
         except IntegrityError: return Response({"error":"Conflit de données, aucune opération supplémentaire enregistrée."},status=409)
         return Response(MovementSerializer(obj).data,status=201 if created else 200)
+    return paginate(request,movement_query(request),MovementSummarySerializer)
+
+def movement_query(request):
     qs=Movement.objects.select_related("supplier","actor")
     kind=request.query_params.get("kind")
     if kind in Movement.Kind.values: qs=qs.filter(kind=kind)
@@ -60,7 +63,7 @@ def movements(request):
     if q: qs=qs.filter(Q(reference__icontains=q)|Q(lines__product_name__icontains=q)|Q(supplier__name__icontains=q)).distinct()
     supplier=request.query_params.get("supplier","")
     if supplier.isdecimal(): qs=qs.filter(supplier_id=supplier)
-    return paginate(request,qs,MovementSummarySerializer)
+    return qs.order_by("-created_at","-id")
 
 @api_view(["GET"])
 @permission_classes([OwnerOnly])

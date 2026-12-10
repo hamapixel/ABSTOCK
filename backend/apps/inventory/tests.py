@@ -89,3 +89,49 @@ class InventoryTests(TestCase):
         self.assertEqual(second.status_code,200)
         names=[item["name"] for item in first.data["results"]+second.data["results"]]
         self.assertEqual(names,[f"Fournisseur {i:02d}" for i in range(1,31)])
+
+    def test_notices_persist_and_read(self):
+        from .models import StockNotice
+        body=self.payload("OUT",[{"product":self.product.pk,"quantity":"100"}])
+        r=self.post(body)
+        self.assertEqual(r.status_code,201,r.data)
+        self.assertEqual(self.post(body).status_code,200)
+        self.assertEqual(StockNotice.objects.count(),2)
+        data=self.client.get("/api/v1/stock/notifications/").data
+        self.assertEqual(data["unread"],2)
+        self.assertEqual(self.client.post("/api/v1/stock/notifications/read/",{"ids":[data["results"][0]["id"]]},format="json").data["unread"],1)
+    def test_count_excel_preview_and_stale_stock(self):
+        from io import BytesIO
+        from openpyxl import Workbook,load_workbook
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from .extras import COUNT_HEADERS
+        template=self.client.get("/api/v1/stock/count-template/")
+        self.assertEqual(template.status_code,200)
+        book=load_workbook(BytesIO(template.content))
+        self.assertEqual(list(next(book.active.values)),COUNT_HEADERS)
+        book.close()
+        wb=Workbook();ws=wb.active;ws.append(COUNT_HEADERS)
+        ws.append(["VIS","Vis","PCS","100","80"])
+        buf=BytesIO();wb.save(buf)
+        def preview():
+            return self.client.post("/api/v1/stock/count-preview/",{"file":SimpleUploadedFile("count.xlsx",buf.getvalue())},format="multipart")
+        p=preview()
+        self.assertTrue(p.data["valid"],p.data)
+        self.assertFalse(Movement.objects.exists())
+        line=p.data["lines"][0]
+        self.assertEqual(line["delta"],"-20.000")
+        self.assertEqual(self.post(self.payload("OUT",[{"product":self.product.pk,"quantity":"10"}])).status_code,201)
+        self.assertFalse(preview().data["valid"])
+        self.assertEqual(self.post(self.payload("COUNT",[{"product":line["product"],"quantity":line["quantity"],"expected":line["expected"]}])).status_code,400)
+    def test_export_movements(self):
+        from io import BytesIO
+        from openpyxl import load_workbook
+        r=self.post(self.payload("OUT",[{"product":self.product.pk,"quantity":"1"}]))
+        self.assertEqual(r.status_code,201,r.data)
+        export=self.client.get("/api/v1/stock/export/?kind=OUT")
+        self.assertEqual(export.status_code,200)
+        wb=load_workbook(BytesIO(export.content))
+        self.assertEqual(wb.sheetnames,["Mouvements","Articles"])
+        self.assertEqual(list(wb["Mouvements"].values)[1][0],r.data["reference"])
+        self.assertEqual(list(wb["Articles"].values)[1][1],"Vis")
+        wb.close()

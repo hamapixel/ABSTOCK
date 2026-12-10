@@ -52,3 +52,13 @@ class Line(models.Model):
     after=models.DecimalField(max_digits=15,decimal_places=3)
     unit_cost=models.DecimalField(max_digits=24,decimal_places=6)
     amount=models.DecimalField(max_digits=24,decimal_places=0)
+
+class StockNotice(models.Model):
+    kind=models.CharField(max_length=10)
+    message=models.CharField(max_length=300)
+    movement=models.ForeignKey(Movement,on_delete=models.PROTECT,related_name="notices")
+    product=models.ForeignKey("products.Product",on_delete=models.PROTECT,null=True,blank=True)
+    read_at=models.DateTimeField(null=True,blank=True)
+    created_at=models.DateTimeField(auto_now_add=True)
+    class Meta:
+        ordering=["-created_at","-id"]

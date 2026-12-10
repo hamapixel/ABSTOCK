@@ -4,7 +4,7 @@ from uuid import uuid4
 from django.db import transaction
 from rest_framework.exceptions import ValidationError
 from apps.products.models import Product,Packaging,OpeningMovement
-from .models import Balance,Movement,Line,Supplier
+from .models import Balance,Movement,Line,Supplier,StockNotice
 
 ZERO=Decimal(0)
 QTY=Decimal("0.001")
@@ -43,6 +43,7 @@ def record(data,actor):
     if len(products)!=len(ids): raise ValidationError("Produit introuvable.")
     if kind=="COUNT" and len(ids)!=len(data["lines"]): raise ValidationError("Un seul comptage par produit.")
     balances={}
+    initial_quantities={p.pk:p.quantity for p in products.values()}
     for p in products.values():
         if not p.active: raise ValidationError(p.name+" : produit archivé.")
         balances[p.pk],_=Balance.objects.get_or_create(product=p,defaults={"value":opening_value(p)})
@@ -92,4 +93,13 @@ def record(data,actor):
     paid=data["paid"]
     if purchase and (paid>total or (paid<total and not supplier)): raise ValidationError("Montant payé excessif ou fournisseur obligatoire pour un achat à crédit.")
     movement.total=total;movement.paid=paid;movement.payment_mode=data["payment_mode"];movement.save(update_fields=["total","paid","payment_mode"])
+    labels={"IN":"Entrée","OUT":"Sortie","COUNT":"Inventaire"}
+    StockNotice.objects.create(kind=kind,movement=movement,message=f"{labels[kind]} validé(e) · {movement.reference} · {len(data['lines'])} ligne(s)")
+    def stock_state(q, threshold):
+        return "OUT_STOCK" if q==0 else "LOW" if q<=threshold else "OK"
+    for p in products.values():
+        old_state=stock_state(initial_quantities[p.pk],p.threshold)
+        new_state=stock_state(p.quantity,p.threshold)
+        if new_state!=old_state and new_state in ("LOW","OUT_STOCK"):
+            StockNotice.objects.create(kind=new_state,movement=movement,product=p,message=f"{'Rupture' if new_state=='OUT_STOCK' else 'Stock faible'} : {p.name} · {p.quantity:f} {p.unit.name}")
     return movement,True
