@@ -1,48 +1,30 @@
-import { useEffect, useState } from 'react';
-import { Box, Database, House, Layers3, Moon, Sun, ShieldCheck, RefreshCw, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
-import { resolveTheme, type Theme } from './theme';
-import { checkHealth } from './health';
+import { useEffect,useState } from 'react';
+import { Box, House, Moon, Sun, ShieldCheck, Users, Settings, LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { resolveTheme,type Theme } from './theme';
+import { api,isOwner,type Session } from './auth';
+import Login from './Login';
+import { ShopPanel,UsersPanel } from './Admin';
 
-const phases = ['Fondation', 'Authentification', 'Produits', 'Stock', 'Point de vente', 'Documents', 'Recouvrement', 'Finances', 'Pilotage', 'Qualité', 'Commercialisation'];
-function initialTheme(): Theme {
-  let saved: string | null = null;
-  try { saved = localStorage.getItem('quincapro-theme'); } catch { /* storage may be blocked */ }
-  return resolveTheme(saved, window.matchMedia('(prefers-color-scheme: dark)').matches);
-}
-export default function App() {
-  const [theme, setTheme] = useState<Theme>(initialTheme);
-  const [status, setStatus] = useState<'checking' | 'ready' | 'error'>('checking');
-  const [attempt, setAttempt] = useState(0);
-  const [collapsed, setCollapsed] = useState(false);
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    try { localStorage.setItem('quincapro-theme', theme); } catch { /* optional preference */ }
-  }, [theme]);
-  useEffect(() => {
-    const controller = new AbortController();
-    setStatus('checking');
-    const timer = window.setTimeout(() => { setStatus('error'); controller.abort(); }, 8000);
-    checkHealth(controller.signal).then(ok => { if (!controller.signal.aborted) setStatus(ok ? 'ready' : 'error'); })
-      .catch(() => { if (!controller.signal.aborted) setStatus('error'); })
-      .finally(() => window.clearTimeout(timer));
-    return () => { controller.abort(); window.clearTimeout(timer); };
-  }, [attempt]);
-  return <div className={collapsed ? 'layout collapsed' : 'layout'}>
-    <aside className="sidebar">
-      <a className="brand" href="#accueil"><span className="brand-icon"><Box size={24}/></span><span className="brand-label">QuincaPro<small>BG DIGIT</small></span></a>
-      <nav aria-label="Navigation principale"><a href="#accueil"><House size={20}/><span>Accueil</span></a><a href="#phases"><Layers3 size={20}/><span>Phases</span></a></nav>
+function initialTheme():Theme{let saved:string|null=null;try{saved=localStorage.getItem('quincapro-theme');}catch{}return resolveTheme(saved,window.matchMedia('(prefers-color-scheme: dark)').matches);}
+type Screen='home'|'users'|'shop';
+export default function App(){
+  const [theme,setTheme]=useState<Theme>(initialTheme),[session,setSession]=useState<Session|null>(null),[error,setError]=useState(''),[retry,setRetry]=useState(0),[screen,setScreen]=useState<Screen>('home'),[collapsed,setCollapsed]=useState(false),[busy,setBusy]=useState(false);
+  useEffect(()=>{document.documentElement.dataset.theme=theme;try{localStorage.setItem('quincapro-theme',theme);}catch{}},[theme]);
+  useEffect(()=>{const controller=new AbortController();setError('');api<Session>('auth/session/','GET',undefined,controller.signal).then(s=>{if(!controller.signal.aborted)setSession(s);}).catch(()=>{if(!controller.signal.aborted)setError('Serveur indisponible.');});return()=>controller.abort();},[retry]);
+  function toggle(){setTheme(t=>t==='light'?'dark':'light');}
+  async function signOut(){if(busy)return;setBusy(true);setError('');try{await api('auth/logout/','POST');setSession(s=>s?{...s,user:null}:null);setScreen('home');}catch{setError('Déconnexion non confirmée. Réessayez.');}finally{setBusy(false);}}
+  if(!session)return <main className="login-page"><section className="login-card"><h1>QuincaPro</h1><p role="status">{error||'Connexion au serveur…'}</p>{error&&<button className="primary" onClick={()=>setRetry(n=>n+1)}>Réessayer</button>}</section></main>;
+  if(!session.user)return <Login shop={session.shop.name} theme={theme} toggle={toggle} onLogin={s=>{setSession(s);setScreen('home');}}/>;
+  const owner=isOwner(session.user);
+  const nav=[{id:'home' as Screen,label:'Accueil',Icon:House},...(owner?[{id:'users' as Screen,label:'Utilisateurs',Icon:Users},{id:'shop' as Screen,label:'Paramètres',Icon:Settings}]:[])];
+  return <div className={collapsed?'layout collapsed':'layout'}>
+    <aside className="sidebar"><a className="brand" href="#accueil" onClick={()=>setScreen('home')}><span className="brand-icon"><Box size={24}/></span><span className="brand-label">QuincaPro<small>BG DIGIT</small></span></a>
+      <nav aria-label="Navigation principale">{nav.map(({id,label,Icon})=><button key={id} className={screen===id?'nav-button selected':'nav-button'} aria-current={screen===id?'page':undefined} onClick={()=>setScreen(id)}><Icon size={20}/><span>{label}</span></button>)}</nav>
     </aside>
-    <div className="workspace">
-      <header className="topbar"><div className="topbar-title"><button className="icon-button desktop-only" aria-label={collapsed ? 'Développer le menu' : 'Réduire le menu'} onClick={() => setCollapsed(!collapsed)}>{collapsed ? <PanelLeftOpen size={20}/> : <PanelLeftClose size={20}/>}</button><strong>QuincaPro</strong></div><button className="icon-button" aria-label={theme === 'light' ? 'Activer le thème sombre' : 'Activer le thème clair'} onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>{theme === 'light' ? <Moon size={20}/> : <Sun size={20}/>}</button></header>
-      <main id="accueil">
-        <section className="hero"><span className="eyebrow">P01 · FONDATION</span><h1>Votre espace commercial</h1><p>Achetez. Vendez. Gérez. En toute simplicité.</p></section>
-        <section className="cards" aria-label="État de la fondation">
-          <article className="card"><span className="tile-icon blue"><Database/></span><h2>Connexion serveur</h2><p role="status" className={'status ' + status}>{status === 'ready' ? 'API et base accessibles' : status === 'checking' ? 'Vérification…' : 'Serveur indisponible'}</p><button className="secondary" onClick={() => setAttempt(a => a + 1)} disabled={status === 'checking'}><RefreshCw size={16}/> Réessayer</button></article>
-          <article className="card"><span className="tile-icon green"><ShieldCheck/></span><h2>Installation indépendante</h2><p>Une boutique, un stock, une base de données.</p><small>Authentification et permissions : P02.</small></article>
-        </section>
-        <section id="phases" className="roadmap"><h2>Plan de développement</h2><div className="phase-grid">{phases.map((name, i) => <article key={name} className="phase"><span>P{String(i + 1).padStart(2, '0')}</span><strong>{name}</strong><small>{i === 0 ? 'En validation' : 'À venir'}</small></article>)}</div></section>
-        <footer>QuincaPro · BG DIGIT — environnement de développement</footer>
-      </main>
-    </div>
-  </div>;
+    <div className="workspace"><header className="topbar"><div className="topbar-title"><button className="icon-button desktop-only" onClick={()=>setCollapsed(!collapsed)} aria-label={collapsed?'Développer le menu':'Réduire le menu'}>{collapsed?<PanelLeftOpen/>:<PanelLeftClose/>}</button><strong>{session.shop.name}</strong></div><div className="topbar-actions"><button className="icon-button" onClick={toggle} aria-label="Changer de thème">{theme==='light'?<Moon size={20}/>:<Sun size={20}/>}</button><button className="icon-button" disabled={busy} onClick={signOut} aria-label="Se déconnecter"><LogOut size={20}/></button></div></header>
+    <main id="accueil">{error&&<p className="form-error" role="alert">{error}</p>}
+      {screen==='home'&&<><section className="hero"><span className="eyebrow">{owner?'ADMINISTRATEUR':'VENDEUR'}</span><h1>Bienvenue, {session.user.username}</h1><p>{session.shop.slogan||'Achetez. Vendez. Gérez. En toute simplicité.'}</p></section><section className="cards"><article className="card"><span className="tile-icon green"><ShieldCheck/></span><h2>Session sécurisée</h2><p>Authentification à deux facteurs active.</p></article>{owner&&<article className="card"><span className="tile-icon blue"><Users/></span><h2>Équipe</h2><button className="secondary" onClick={()=>setScreen('users')}>Gérer les utilisateurs</button></article>}</section></>}
+      {owner&&screen==='users'&&<UsersPanel/>}
+      {owner&&screen==='shop'&&<ShopPanel shop={session.shop} onSaved={shop=>setSession(s=>s?{...s,shop}:s)}/>}
+      <footer>QuincaPro · BG DIGIT — environnement de développement</footer></main></div></div>
 }
