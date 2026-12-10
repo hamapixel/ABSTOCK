@@ -27,7 +27,7 @@ export default function POS({ownerId,shop,theme,onTheme,onExit}:Props){
  useEffect(()=>{if(view!=='sell')return;const c=new AbortController();setLoading(true);const t=window.setTimeout(()=>request<Page>('products/?'+new URLSearchParams({q,page:String(page)}),'GET',undefined,c.signal).then(v=>{if(!c.signal.aborted)setCatalog(v);}).catch(e=>{if(!c.signal.aborted)setError(errorText(e));}).finally(()=>{if(!c.signal.aborted)setLoading(false);}),150);return()=>{clearTimeout(t);c.abort();};},[q,page,refresh,view]);
  useEffect(()=>{if(view!=='create')return;const c=new AbortController();request<Unit[]>('units/','GET',undefined,c.signal).then(v=>{if(!c.signal.aborted)setUnits(v);}).catch(e=>{if(!c.signal.aborted)setError(errorText(e));});return()=>c.abort();},[view]);
  function patch(key:number,value:Partial<CartLine>){setRows(old=>old.map(r=>r.key===key?{...r,...value}:r));}
- function add(p:Product){if(Number(p.quantity)<=0){setError('Produit en rupture : '+p.name);return;}setRows(old=>{const row=old.find(r=>r.product.id===p.id&&r.packaging===null&&/^\d+$/.test(r.quantity)&&r.discount==='0'&&r.price===p.sale_price);if(row)return old.map(r=>r.key===row.key?{...r,product:p,quantity:String(BigInt(r.quantity)+1n)}:r);return [...old,{key:++seq.current,product:p,packaging:null,quantity:'1',price:p.sale_price,discount:'0'}];});setError('');}
+ function add(p:Product){if(pending||busy||restoring)return;if(rows.length>=200){setError('200 lignes maximum par vente.');return;}if(Number(p.quantity)<=0){setError('Produit en rupture : '+p.name);return;}setRows(old=>{const row=old.find(r=>r.product.id===p.id&&r.packaging===null&&/^\d+$/.test(r.quantity)&&r.discount==='0'&&r.price===p.sale_price);if(row)return old.map(r=>r.key===row.key?{...r,product:p,quantity:String(BigInt(r.quantity)+1n)}:r);return [...old,{key:++seq.current,product:p,packaging:null,quantity:'1',price:p.sale_price,discount:'0'}];});setError('');}
  async function scan(e:FormEvent){e.preventDefault();if(!q.trim()||busy)return;try{const result=await request<Page>('products/?'+new URLSearchParams({q:q.trim()}));const matches=result.results.filter(p=>p.barcode===q.trim()||p.reference.toUpperCase()===q.trim().toUpperCase());if(matches.length===1){add(matches[0]);setQ('');setPage(1);}else setError('Sélectionnez un produit dans les résultats.');}catch(e){setError(errorText(e));}}
  async function backToSale(){setBusy(true);try{const ids=[...new Set(rows.map(r=>r.product.id))];const products=await Promise.all(ids.map(id=>request<Product>('products/'+id+'/')));setRows(old=>old.map(r=>({...r,product:products.find(p=>p.id===r.product.id)??r.product})));setRefresh(x=>x+1);setView('sell');setError('');}catch(e){setError(errorText(e));}finally{setBusy(false);}}
  async function leave(){if(busy)return;if(pending){setError('Terminez la reprise de la vente avant de quitter le POS.');return;}if(rows.length){const r=await Swal.fire({title:'Quitter le POS ?',text:'Le panier restera sauvegardé dans cet onglet.',icon:'warning',showCancelButton:true,confirmButtonText:'Quitter',cancelButtonText:'Rester',focusCancel:true,heightAuto:false,customClass:{popup:'quinca-dialog'}});if(!r.isConfirmed)return;}onExit();}
@@ -35,8 +35,9 @@ export default function POS({ownerId,shop,theme,onTheme,onExit}:Props){
  try{totals=calculate(rows);paid=payment(totals.total,pay,custom);if(paid>totals.total)throw Error('Le montant payé dépasse le total.');tendered=mode==='ESPECES'&&pay==='all'&&cash.trim()?integer(cash):paid;if(tendered<paid)throw Error('Montant reçu insuffisant.');if(paid<totals.total&&!name.trim())throw Error('Nom du client obligatoire pour le crédit.');}catch(e){invalid=errorText(e);}
  async function transmit(payload:SalePayload){
   setBusy(true);setError('');
+  const controller=new AbortController();const timer=window.setTimeout(()=>controller.abort(),30000);
   try{
-   const sale=await request<Sale>('sales/','POST',payload);
+   const sale=await request<Sale>('sales/','POST',payload,controller.signal);
    if(!sale||!sale.id||!sale.reference||!Array.isArray(sale.lines))throw Error('Réponse de vente incomplète.');
    // Persist clearing before allowing another checkout.
    saveDraft(sessionStorage,storageKey,emptyDraft());
@@ -46,7 +47,7 @@ export default function POS({ownerId,shop,theme,onTheme,onExit}:Props){
     try{saveDraft(sessionStorage,storageKey,{...snapshot(),pending:null});setPending(null);setStorageError('');setError(errorText(e));}
     catch{setError('Rejet confirmé, mais sauvegarde locale indisponible. Réessayez la reprise.');}
    }else setError('Résultat non confirmé. Ne réencaissez pas le client. Reprenez la même vente : '+errorText(e));
-  }finally{setBusy(false);}
+  }finally{window.clearTimeout(timer);setBusy(false);}
  }
  async function checkout(){
   if(busy||invalid||!rows.length||pending||storageError||restoring)return;
