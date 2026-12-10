@@ -61,3 +61,52 @@ class ProductTests(TestCase):
     def test_unauthenticated(self):
         self.client.logout()
         self.assertIn(self.client.get("/api/v1/products/").status_code,[401,403])
+
+    def test_accent_search_and_update_index(self):
+        r=self.client.post("/api/v1/products/",self.row("Équerre métallique",category="Électricité"),format="json")
+        self.assertEqual(r.status_code,201,r.data)
+        for q in ("equerre","ÉQUERRE","electricite"):
+            self.assertEqual(self.client.get("/api/v1/products/",{"q":q}).data["count"],1)
+        self.assertEqual(self.client.patch(f"/api/v1/products/{r.data['id']}/",{"name":"Câble"},format="json").status_code,200)
+        self.assertEqual(self.client.get("/api/v1/products/",{"q":"cable"}).data["count"],1)
+        self.assertEqual(self.client.get("/api/v1/products/",{"q":"equerre"}).data["count"],0)
+    def test_product_photo(self):
+        from PIL import Image
+        r=self.client.post("/api/v1/products/",self.row(),format="json")
+        url=f"/api/v1/products/{r.data['id']}/photo/"
+        buf=BytesIO();Image.new("RGB",(20,20),"red").save(buf,format="PNG")
+        self.assertEqual(self.client.post(url,{"file":SimpleUploadedFile("photo.png",buf.getvalue())},format="multipart").status_code,200)
+        photo=self.client.get(url)
+        self.assertEqual(photo["Content-Type"],"image/jpeg")
+        self.assertTrue(self.client.get("/api/v1/products/").data["results"][0]["has_photo"])
+        self.assertEqual(self.client.post(url,{"file":SimpleUploadedFile("fake.png",b"<svg/>")},format="multipart").status_code,400)
+        self.assertEqual(self.client.delete(url).status_code,200)
+        self.assertEqual(self.client.get(url).status_code,404)
+    def update_preview(self,product,price=200,unit="PCS"):
+        wb=Workbook();ws=wb.active;ws.append(HEADERS)
+        ws.append([product.name,product.reference,None,unit,100,price,9999,2,None,None])
+        buf=BytesIO();wb.save(buf)
+        return self.client.post("/api/v1/products/import-preview/",{"file":SimpleUploadedFile("update.xlsx",buf.getvalue()),"mode":"update"},format="multipart")
+    def test_excel_update_explicit_and_stock_unchanged(self):
+        self.client.post("/api/v1/products/",self.row(),format="json")
+        p=Product.objects.get()
+        preview=self.update_preview(p)
+        self.assertTrue(preview.data["valid"],preview.data)
+        p.refresh_from_db();self.assertEqual(p.sale_price,150)
+        body={"rows":preview.data["rows"],"token":preview.data["token"]}
+        self.assertEqual(self.client.post("/api/v1/products/excel-update/",body,format="json").status_code,400)
+        body["confirm"]=True
+        r=self.client.post("/api/v1/products/excel-update/",body,format="json")
+        self.assertEqual(r.status_code,200,r.data)
+        p.refresh_from_db();self.assertEqual(p.sale_price,200);self.assertEqual(p.quantity,10)
+        self.assertEqual(OpeningMovement.objects.count(),1)
+        self.assertEqual(self.client.post("/api/v1/products/excel-update/",body,format="json").status_code,409)
+    def test_excel_update_rejects_changed_unit_and_tampering(self):
+        self.client.post("/api/v1/products/",self.row(),format="json")
+        p=Product.objects.get()
+        self.assertFalse(self.update_preview(p,unit="Kg").data["valid"])
+        preview=self.update_preview(p)
+        rows=preview.data["rows"];rows[0]["sale_price"]="999"
+        r=self.client.post("/api/v1/products/excel-update/",{"rows":rows,"token":preview.data["token"],"confirm":True},format="json")
+        self.assertEqual(r.status_code,409)
+        p.refresh_from_db();self.assertEqual(p.sale_price,150)

@@ -1,7 +1,7 @@
 from io import BytesIO
 from zipfile import ZipFile, BadZipFile
 from django.db import IntegrityError, transaction
-from django.db.models import Q, F
+from django.db.models import F, Exists, OuterRef
 from django.http import HttpResponse
 from openpyxl import Workbook, load_workbook
 from rest_framework import status, serializers
@@ -10,7 +10,10 @@ from rest_framework.permissions import BasePermission
 from rest_framework.response import Response
 from rest_framework.pagination import PageNumberPagination
 from apps.accounts.services import has_permission
-from .models import Product, Unit
+from .models import Product, Unit, ProductPhoto
+from .search import normalize_search
+from .excel_updates import validate_updates, update_token, verify_update_token
+from .photos import prepare_photo
 from .serializers import ProductSerializer, UnitSerializer, validate_batch
 
 class OwnerOnly(BasePermission):
@@ -18,9 +21,9 @@ class OwnerOnly(BasePermission):
         return has_permission(request.user,"products.create")
 
 def catalog(request):
-    qs=Product.objects.select_related("unit").prefetch_related("packagings")
+    qs=Product.objects.select_related("unit").prefetch_related("packagings").annotate(photo_exists=Exists(ProductPhoto.objects.filter(product_id=OuterRef("pk"))))
     q=request.query_params.get("q","")[:180].strip()
-    if q: qs=qs.filter(Q(name__icontains=q)|Q(reference__icontains=q)|Q(barcode__icontains=q)|Q(category__icontains=q))
+    if q: qs=qs.filter(search_text__contains=normalize_search(q))
     state=request.query_params.get("state","active")
     if state=="archived": qs=qs.filter(active=False)
     elif state!="all":
@@ -141,5 +144,53 @@ def preview(request):
         finally: wb.close()
     except Exception:
         return Response({"error":"Fichier Excel invalide ou trop volumineux."},status=400)
+    mode=request.data.get("mode","create")
+    if mode=="update":
+        validators,errors,changes=validate_updates(rows,{"request":request})
+        return Response({"rows":rows,"errors":errors,"valid":not errors,"changes":changes,
+                         "token":update_token(rows,validators) if not errors else None})
+    if mode!="create": return Response({"error":"Mode inconnu."},status=400)
     _,errors=validate_batch(rows,{"request":request})
     return Response({"rows":rows,"errors":errors,"valid":not errors})
+
+
+@api_view(["POST"])
+@permission_classes([OwnerOnly])
+def excel_update(request):
+    if not isinstance(request.data,dict) or request.data.get("confirm") is not True:
+        return Response({"error":"Confirmation explicite obligatoire."},status=400)
+    rows=request.data.get("rows")
+    try:
+        with transaction.atomic():
+            validators,errors,_=validate_updates(rows,{"request":request},lock=True)
+            if errors: return Response({"error":"Vérifiez les lignes indiquées.","rows":errors},status=400)
+            if not verify_update_token(request.data.get("token"),rows,validators):
+                return Response({"error":"Aperçu expiré ou modifié. Prévisualisez de nouveau."},status=409)
+            for ser in validators: ser.save()
+            from apps.accounts.models import SecurityEvent
+            SecurityEvent.objects.create(actor=request.user,action="products_excel_update",target=str(len(validators)))
+    except IntegrityError:
+        return Response({"error":"Conflit de données. Aucune modification enregistrée."},status=409)
+    return Response({"updated":len(validators)})
+
+@api_view(["GET","POST","DELETE"])
+@permission_classes([OwnerOnly])
+def photo(request,pk):
+    if request.method=="GET":
+        obj=ProductPhoto.objects.filter(product_id=pk).first()
+        if obj is None: return Response({"error":"Photo introuvable."},status=404)
+        response=HttpResponse(bytes(obj.content),content_type="image/jpeg")
+        response["Cache-Control"]="private, no-store"
+        response["X-Content-Type-Options"]="nosniff"
+        return response
+    if not Product.objects.filter(pk=pk).exists(): return Response({"error":"Produit introuvable."},status=404)
+    if request.method=="DELETE":
+        ProductPhoto.objects.filter(product_id=pk).delete()
+        return Response({"has_photo":False})
+    upload=request.FILES.get("file")
+    if not upload or upload.size>5*1024*1024:
+        return Response({"error":"Choisissez une image de 5 Mo maximum."},status=400)
+    try: content=prepare_photo(upload)
+    except ValueError as exc: return Response({"error":str(exc)},status=400)
+    ProductPhoto.objects.update_or_create(product_id=pk,defaults={"content":content})
+    return Response({"has_photo":True})

@@ -1,6 +1,8 @@
 from django.conf import settings
 from django.db import models
 from django.db.models import Q
+from django.contrib.postgres.indexes import GinIndex
+from .search import product_search
 
 class Unit(models.Model):
     name = models.CharField(max_length=40, unique=True)
@@ -21,7 +23,16 @@ class Product(models.Model):
     threshold = models.DecimalField(max_digits=15, decimal_places=3, default=0)
     active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    search_text = models.TextField(default="", editable=False)
+
+    def save(self, *args, **kwargs):
+        self.search_text = product_search(self)
+        if kwargs.get("update_fields") is not None:
+            kwargs["update_fields"] = set(kwargs["update_fields"]) | {"search_text"}
+        super().save(*args, **kwargs)
+
     class Meta:
+        indexes = [GinIndex(fields=["search_text"], opclasses=["gin_trgm_ops"], name="products_search_trgm")]
         ordering = ["name", "id"]
         constraints = [
             models.CheckConstraint(condition=Q(quantity__gte=0, threshold__gte=0, purchase_price__gte=0, sale_price__gte=0), name="products_nonnegative"),
@@ -49,3 +60,8 @@ class OpeningMovement(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     class Meta:
         constraints = [models.CheckConstraint(condition=Q(quantity__gt=0, unit_cost__gte=0), name="products_opening_valid")]
+
+class ProductPhoto(models.Model):
+    product = models.OneToOneField(Product, on_delete=models.CASCADE, related_name="photo")
+    content = models.BinaryField(editable=False)
+    updated_at = models.DateTimeField(auto_now=True)

@@ -2,7 +2,7 @@ from decimal import Decimal
 from uuid import uuid4
 from django.db import transaction
 from rest_framework import serializers
-from .models import Unit, Product, Packaging, OpeningMovement
+from .models import Unit, Product, Packaging, OpeningMovement, ProductPhoto
 
 class UnitSerializer(serializers.ModelSerializer):
     class Meta:
@@ -31,9 +31,13 @@ class ProductSerializer(serializers.ModelSerializer):
     threshold=serializers.DecimalField(max_digits=15,decimal_places=3,min_value=0,required=False)
     packagings=PackagingSerializer(many=True,required=False)
     unit_name=serializers.CharField(source="unit.name",read_only=True)
+    has_photo=serializers.SerializerMethodField()
+    def get_has_photo(self,obj):
+        if hasattr(obj,"photo_exists"): return obj.photo_exists
+        return ProductPhoto.objects.filter(product_id=obj.pk).exists()
     class Meta:
         model=Product
-        fields=["id","name","reference","barcode","category","description","unit","unit_name","purchase_price","sale_price","quantity","threshold","active","packagings","created_at"]
+        fields=["id","name","reference","barcode","category","description","unit","unit_name","purchase_price","sale_price","quantity","threshold","active","packagings","created_at","has_photo"]
 
     def validate(self, attrs):
         obj=self.instance
