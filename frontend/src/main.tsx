@@ -3,4 +3,5 @@ import { createRoot } from 'react-dom/client';
 import App from './App';
 import './styles.css';
 import './auth.css';
+import './products/products.css';
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);

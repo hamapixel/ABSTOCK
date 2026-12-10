@@ -8,7 +8,7 @@ DEBUG = True
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "backend"]
 INSTALLED_APPS = [
     "django.contrib.auth", "django.contrib.contenttypes",
-    "django.contrib.sessions", "rest_framework", "apps.core", "apps.accounts",
+    "django.contrib.sessions", "rest_framework", "apps.core", "apps.accounts", "apps.products",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
