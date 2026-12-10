@@ -17,7 +17,7 @@ def sales(request):
     if request.method=="POST":
         try: return submit_sale(request)
         except IntegrityError: return Response({"error":"Conflit : vérification nécessaire. Réessayez avec la même référence."},status=409)
-    qs=Sale.objects.select_related("actor")
+    qs=Sale.objects.select_related("actor").prefetch_related("adjustments")
     q=request.query_params.get("q","")[:150].strip()
     if q: qs=qs.filter(Q(reference__icontains=q)|Q(customer_name__icontains=q)|Q(customer_phone__icontains=q))
     pager=PageNumberPagination();page=pager.paginate_queryset(qs.order_by("-created_at","-id"),request)
