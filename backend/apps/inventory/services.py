@@ -20,17 +20,18 @@ def digest(data):
     return hashlib.sha256(json.dumps(data,sort_keys=True,default=str).encode()).hexdigest()
 
 @transaction.atomic
-def record(data,actor):
+def record(data,actor,*,sale=False):
     fingerprint=digest(data)
     # Lock the single owner's profile to serialize identical requests, even before product locks.
     from apps.accounts.models import Profile
     Profile.objects.select_for_update().get(user=actor)
     old=Movement.objects.filter(request_id=data["request_id"]).first()
     if old:
+        if old.reason=="VENTE" and not sale: raise ValidationError("Opération réservée au POS.")
         if old.request_hash!=fingerprint: raise ValidationError("Identifiant d'opération déjà utilisé avec d'autres données.")
         return old,False
     kind,reason=data["kind"],data["reason"]
-    if reason not in REASONS[kind]: raise ValidationError("Motif invalide.")
+    if reason not in REASONS[kind] and not (sale and kind=="OUT" and reason=="VENTE"): raise ValidationError("Motif invalide.")
     purchase=kind=="IN" and reason=="ACHAT"
     supplier=None
     if data.get("supplier"):
