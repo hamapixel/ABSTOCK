@@ -60,6 +60,8 @@ class ProductSerializer(serializers.ModelSerializer):
         names=set(); ids=set()
         existing={p.id:p for p in obj.packagings.all()} if obj else {}
         for p in packages:
+            if not {"name","factor","purchase_price","sale_price"}.issubset(p):
+                raise serializers.ValidationError({"packagings":"Nom, facteur et prix obligatoires."})
             key=p["name"].casefold()
             if key in names: raise serializers.ValidationError({"packagings":"Conditionnement en double."})
             names.add(key)
