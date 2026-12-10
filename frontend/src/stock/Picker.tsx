@@ -1,0 +1,17 @@
+import {useEffect,useState} from 'react';
+import {Search,ChevronLeft,ChevronRight,Plus} from 'lucide-react';
+import {request,errorText} from '../products/client';
+import {money,quantity,type Product,type Page} from '../products/types';
+import type {Supplier,Paginated} from './types';
+export function ProductPicker({onPick,disabled=false}:{onPick:(p:Product)=>void;disabled?:boolean}){
+ const [q,setQ]=useState(''),[page,setPage]=useState(1),[data,setData]=useState<Page|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(true);
+ useEffect(()=>{const c=new AbortController();setLoading(true);setError('');const t=window.setTimeout(()=>request<Page>('products/?'+new URLSearchParams({q,page:String(page)}),'GET',undefined,c.signal).then(x=>{if(!c.signal.aborted)setData(x);}).catch(e=>{if(!c.signal.aborted)setError(errorText(e));}).finally(()=>{if(!c.signal.aborted)setLoading(false);}),180);return()=>{clearTimeout(t);c.abort();};},[q,page]);
+ return <div className="stock-picker"><label className="search-field"><Search size={18}/><input aria-label="Rechercher un produit" placeholder="Nom, référence, code-barres…" value={q} onChange={e=>{setQ(e.target.value);setPage(1);}}/></label>
+ {error&&<p className="form-error">{error}</p>}{loading?<p className="muted">Recherche…</p>:<div className="pick-results">{data?.results.map(p=><button key={p.id} type="button" className="pick-row" disabled={disabled} onClick={()=>onPick(p)}><div><strong>{p.name}</strong><small>{p.reference} · {money(p.purchase_price)}</small></div><span>{quantity(p.quantity)} {p.unit_name}</span><Plus size={18}/></button>)}{!data?.results.length&&<p className="muted">Aucun produit.</p>}</div>}
+ <div className="pager"><button type="button" className="icon-button" aria-label="Page précédente" disabled={page===1||loading} onClick={()=>setPage(v=>v-1)}><ChevronLeft/></button><span>{page} / {Math.max(1,Math.ceil((data?.count??0)/25))}</span><button type="button" className="icon-button" aria-label="Page suivante" disabled={!data?.next||loading} onClick={()=>setPage(v=>v+1)}><ChevronRight/></button></div></div>
+}
+export function SupplierPicker({onPick}:{onPick:(s:Supplier)=>void}){
+ const [q,setQ]=useState(''),[page,setPage]=useState(1),[data,setData]=useState<Paginated<Supplier>|null>(null),[error,setError]=useState('');
+ useEffect(()=>{const c=new AbortController();const t=window.setTimeout(()=>request<Paginated<Supplier>>('suppliers/?'+new URLSearchParams({q,page:String(page)}),'GET',undefined,c.signal).then(x=>{if(!c.signal.aborted)setData(x);}).catch(e=>{if(!c.signal.aborted)setError(errorText(e));}),180);return()=>{clearTimeout(t);c.abort();};},[q,page]);
+ return <div className="stock-picker"><label className="search-field"><Search size={18}/><input aria-label="Chercher un fournisseur" placeholder="Rechercher un fournisseur" value={q} onChange={e=>{setQ(e.target.value);setPage(1);}}/></label>{error&&<p className="form-error">{error}</p>}<div className="pick-results">{data?.results.map(s=><button type="button" className="pick-row" key={s.id} onClick={()=>onPick(s)}><div><strong>{s.name}</strong><small>{s.phone}</small></div><Plus size={17}/></button>)}</div><div className="pager"><button type="button" className="icon-button" disabled={page<=1} onClick={()=>setPage(v=>v-1)} aria-label="Page précédente"><ChevronLeft/></button><span>{page}</span><button type="button" className="icon-button" disabled={!data?.next} onClick={()=>setPage(v=>v+1)} aria-label="Page suivante"><ChevronRight/></button></div></div>
+}

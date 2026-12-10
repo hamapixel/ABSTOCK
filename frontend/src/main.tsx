@@ -6,4 +6,5 @@ import './styles.css';
 import './auth.css';
 import './products/products.css';
 import './products/dialogs.css';
+import './stock/stock.css';
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
