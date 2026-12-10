@@ -26,7 +26,7 @@ def suppliers(request):
         q=request.query_params.get("q","")[:150]
         if q: qs=qs.filter(Q(name__icontains=q)|Q(phone__icontains=q))
         if request.query_params.get("state")!="all": qs=qs.filter(active=True)
-        return paginate(request,qs,SupplierSerializer)
+        return paginate(request,qs.order_by("name","id"),SupplierSerializer)
     ser=SupplierSerializer(data=request.data)
     ser.is_valid(raise_exception=True)
     try: ser.save()

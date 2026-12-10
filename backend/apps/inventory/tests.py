@@ -75,3 +75,17 @@ class InventoryTests(TestCase):
         self.client.logout()
         self.assertIn(self.client.get("/api/v1/stock/summary/").status_code,[401,403])
         self.assertIn(self.post(self.payload()).status_code,[401,403])
+
+    def test_supplier_pagination_is_ordered(self):
+        import warnings
+        from django.core.paginator import UnorderedObjectListWarning
+        for index in range(30,0,-1):
+            Supplier.objects.create(name=f"Fournisseur {index:02d}")
+        with warnings.catch_warnings():
+            warnings.simplefilter("error",UnorderedObjectListWarning)
+            first=self.client.get("/api/v1/suppliers/?page=1")
+            second=self.client.get("/api/v1/suppliers/?page=2")
+        self.assertEqual(first.status_code,200)
+        self.assertEqual(second.status_code,200)
+        names=[item["name"] for item in first.data["results"]+second.data["results"]]
+        self.assertEqual(names,[f"Fournisseur {i:02d}" for i in range(1,31)])
