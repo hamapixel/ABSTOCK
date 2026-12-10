@@ -44,3 +44,25 @@ class SalesTests(TestCase):
         self.assertEqual(self.client.get("/api/v1/sales/").data["count"],1)
         self.assertEqual(self.client.get(f"/api/v1/sales/{r.data['id']}/").status_code,200)
         self.client.logout();self.assertIn(self.client.get("/api/v1/sales/").status_code,[401,403])
+
+    def test_rejected_request_cannot_later_create_sale(self):
+        from .models import SaleRejection
+        b=self.body(paid="1401")
+        r=self.post(b)
+        self.assertEqual(r.status_code,400)
+        self.assertTrue(r.data["rejected"])
+        b["paid"]="1400"
+        self.assertEqual(self.post(b).status_code,400)
+        self.assertEqual(SaleRejection.objects.count(),1)
+        self.assertFalse(Sale.objects.exists())
+        self.assertFalse(Movement.objects.exists())
+        self.p.refresh_from_db()
+        self.assertEqual(self.p.quantity,100)
+        b["request_id"]=str(uuid4())
+        self.assertEqual(self.post(b).status_code,201)
+    def test_rejected_stock_request_stays_rejected_after_replenishment(self):
+        b=self.body(paid="0",tendered="0",payment_mode="",customer_name="Client",lines=[{"product":self.p.pk,"quantity":"101","unit_price":"150"}])
+        self.assertTrue(self.post(b).data["rejected"])
+        self.p.quantity=200;self.p.save(update_fields=["quantity"])
+        self.assertTrue(self.post(b).data["rejected"])
+        self.assertFalse(Sale.objects.exists())

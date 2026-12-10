@@ -11,14 +11,15 @@ import { ShopPanel } from './Admin';
 function initialTheme():Theme{let saved:string|null=null;try{saved=localStorage.getItem('quincapro-theme');}catch{}return resolveTheme(saved,window.matchMedia('(prefers-color-scheme: dark)').matches);}
 type Screen='home'|'shop'|'products'|'stock'|'pos';
 export default function App(){
-  const [theme,setTheme]=useState<Theme>(initialTheme),[session,setSession]=useState<Session|null>(null),[error,setError]=useState(''),[retry,setRetry]=useState(0),[screen,setScreen]=useState<Screen>('home'),[collapsed,setCollapsed]=useState(false),[busy,setBusy]=useState(false);
+  const [theme,setTheme]=useState<Theme>(initialTheme),[session,setSession]=useState<Session|null>(null),[error,setError]=useState(''),[retry,setRetry]=useState(0),[screen,setScreen]=useState<Screen>(()=>window.location.hash==='#pos'?'pos':'home'),[collapsed,setCollapsed]=useState(false),[busy,setBusy]=useState(false);
   useEffect(()=>{document.documentElement.dataset.theme=theme;try{localStorage.setItem('quincapro-theme',theme);}catch{}},[theme]);
   useEffect(()=>{const controller=new AbortController();setError('');api<Session>('auth/session/','GET',undefined,controller.signal).then(s=>{if(!controller.signal.aborted)setSession(s);}).catch(()=>{if(!controller.signal.aborted)setError('Serveur indisponible.');});return()=>controller.abort();},[retry]);
+  useEffect(()=>{if(session?.user){if(screen==='pos')window.history.replaceState(null,'','#pos');else if(window.location.hash==='#pos')window.history.replaceState(null,'','#accueil');}},[screen,session?.user]);
   function toggle(){setTheme(t=>t==='light'?'dark':'light');}
   async function signOut(){if(busy)return;setBusy(true);setError('');try{await api('auth/logout/','POST');setSession(s=>s?{...s,user:null}:null);setScreen('home');}catch{setError('Déconnexion non confirmée. Réessayez.');}finally{setBusy(false);}}
   if(!session)return <main className="login-page"><section className="login-card"><h1>QuincaPro</h1><p role="status">{error||'Connexion au serveur…'}</p>{error&&<button className="primary" onClick={()=>setRetry(n=>n+1)}>Réessayer</button>}</section></main>;
-  if(!session.user)return <Login shop={session.shop.name} theme={theme} toggle={toggle} onLogin={s=>{setSession(s);setScreen('home');}}/>;
-  if(screen==='pos')return <POS shop={session.shop} theme={theme} onTheme={toggle} onExit={()=>setScreen('home')}/>;
+  if(!session.user)return <Login shop={session.shop.name} theme={theme} toggle={toggle} onLogin={s=>{setSession(s);setScreen(window.location.hash==='#pos'?'pos':'home');}}/>;
+  if(screen==='pos')return <POS key={session.user.id} ownerId={session.user.id} shop={session.shop} theme={theme} onTheme={toggle} onExit={()=>setScreen('home')}/>;
   const nav=[{id:'home' as Screen,label:'Accueil',Icon:House},{id:'products' as Screen,label:'Produits',Icon:Package},{id:'stock' as Screen,label:'Stock',Icon:Warehouse},{id:'pos' as Screen,label:'Vendre',Icon:ShoppingCart},{id:'shop' as Screen,label:'Paramètres',Icon:Settings}];
   return <div className={collapsed?'layout collapsed':'layout'}>
     <aside className="sidebar"><a className="brand" href="#accueil" onClick={()=>setScreen('home')}><span className="brand-icon"><Box size={24}/></span><span className="brand-label">QuincaPro<small>BG DIGIT</small></span></a>

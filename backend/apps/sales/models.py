@@ -32,3 +32,8 @@ class SaleLine(models.Model):
     class Meta:
         ordering=["id"]
         constraints=[models.CheckConstraint(condition=Q(unit_price__gte=0,gross__gte=0,discount__gte=0,total__gte=0)&Q(total=F("gross")-F("discount")),name="sales_line_valid_amounts")]
+
+class SaleRejection(models.Model):
+    request_id=models.UUIDField(unique=True)
+    message=models.TextField()
+    created_at=models.DateTimeField(auto_now_add=True)
