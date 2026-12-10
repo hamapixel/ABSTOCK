@@ -8,3 +8,19 @@
 @media(max-width:1000px){.pos-grid{grid-template-columns:minmax(0,1fr)}.pos-mobile-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.pos-tab-catalog .pos-cart,.pos-tab-cart .pos-catalog{display:none}.pos-mobile-catalog{display:inline-flex}.pos-tab-catalog{padding-bottom:90px}.pos-mobile-bottom{display:flex;align-items:center;justify-content:space-between;gap:12px;position:fixed;bottom:0;left:0;right:0;z-index:7;background:var(--surface);border-top:1px solid var(--border);box-shadow:0 -6px 25px #0f172a10;padding:12px max(12px,env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}.pos-mobile-bottom>div{min-width:0;overflow-wrap:anywhere}.pos-mobile-bottom small{display:block;color:var(--muted);font-size:11px}.pos-mobile-bottom strong{display:block;font-size:17px}.pos-mobile-bottom button{flex:none}.pos-sales-head{display:none}.pos-sales-list{gap:10px}.pos-sale-row{grid-template-columns:repeat(3,minmax(0,1fr));border:1px solid var(--border);border-radius:12px;padding:12px;gap:12px}.pos-sale-ref{grid-column:1/3}.pos-sale-client{grid-column:1/-1;grid-row:2}.pos-sale-action{grid-row:1;grid-column:3;justify-self:end}.pos-cell-label{display:block;font-size:11px;color:var(--muted);margin-bottom:5px}.pos-sale-row strong{display:block}}
 @media(max-width:560px){.pos-main{padding:10px}.pos-header{padding:10px}.pos-brand .brand-icon{width:36px;height:36px}.pos-header .product-actions{width:auto;gap:5px}.pos-header .secondary{font-size:12px;padding:7px;min-height:44px}.pos-header .icon-button{width:40px}.pos-products{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.pos-product{min-height:135px;padding:8px}.pos-add-icon{top:12px;right:12px}.pos-customer .fields-grid{grid-template-columns:minmax(0,1fr)}.pos-line-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.pos-line-fields label:first-child{grid-column:1/-1}.pos-payment .stock-pay{grid-template-columns:repeat(2,minmax(0,1fr))}.pos-sale-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.pos-sale-ref{grid-column:1}.pos-sale-action{grid-column:2}.pos-sale-client{grid-column:1/-1}.pos-sale-row>div:nth-child(5){grid-column:1/-1}.pos-catalog .section-top .product-actions{width:100%}.pos-catalog .section-top .product-actions button{flex:1;min-width:0;white-space:normal}.pos-receipt .section-top{align-items:flex-start}.pos-receipt .section-top button{width:100%}.pos-mobile-bottom strong{font-size:15px}.pos-mobile-bottom button{padding:10px}.pos-header .product-actions{flex-wrap:wrap}}
 @media(max-width:360px){.pos-header .product-actions{width:100%;justify-content:space-between}.pos-products{gap:6px}.pos-product-info strong{font-size:12px}.pos-product-info small{font-size:10px}.pos-product .pos-price{font-size:12px}.pos-cart,.pos-catalog{padding:10px}}
+
+/* Keep the catalogue pager at the foot of the panel, not among the products. */
+.pos-catalog{display:flex;flex-direction:column;gap:0;min-width:0}
+.pos-catalog-scroll{min-width:0;min-height:0;flex:1}
+.pos-catalog-pager{flex:none;margin-top:12px;padding-top:12px;border-top:1px solid var(--border);padding-bottom:2px}
+.pos-catalog>.section-top,.pos-catalog>.pos-search{flex:none}
+@media(min-width:1001px){
+ .pos-catalog{height:calc(100dvh - 106px);min-height:340px;position:sticky;top:88px}
+ .pos-catalog-scroll{overflow-y:auto;overflow-x:hidden;scrollbar-width:none;overscroll-behavior-y:contain}
+ .pos-catalog-scroll::-webkit-scrollbar{display:none}
+}
+@media(max-width:1000px){
+ .pos-catalog{height:auto;min-height:0;position:static}
+ .pos-catalog-scroll{overflow:visible}
+ .pos-catalog-pager{margin-top:14px}
+}
