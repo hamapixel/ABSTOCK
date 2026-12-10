@@ -10,14 +10,14 @@ Prérequis : Docker Desktop avec Docker Compose v2.
 Copy-Item .env.example .env
 docker compose up -d --build
 docker compose ps
-docker compose exec backend python manage.py setup_owner --username admin
+docker compose exec backend python manage.py setup_owner --username admin # première installation uniquement
 docker compose exec backend python manage.py check
 docker compose exec backend python manage.py test
 docker compose exec frontend npm test
 docker compose exec frontend npm run build
 ```
 
-Ne pas recréer le fichier .env s'il existe déjà. Voir [P02 — configuration de la connexion](docs/p02.md) pour la clé TOTP et la récupération d'accès.
+Ne pas recréer le fichier .env s'il existe déjà. Voir [P02 — configuration de la connexion](docs/p02.md) pour la connexion et la récupération d'accès.
 
 Interface : http://localhost:8050 ; API via http://localhost:8050/api/v1/health/ready/.
 Le port 8050 peut être modifié dans .env. Le backend et PostgreSQL ne publient aucun port hôte. Les données PostgreSQL sont persistées dans un volume.

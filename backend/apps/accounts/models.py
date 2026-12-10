@@ -10,9 +10,10 @@ class Profile(models.Model):
     phone = models.CharField(max_length=16, unique=True, null=True, blank=True)
     role = models.CharField(max_length=12, choices=Role.choices)
     permissions = models.JSONField(default=list, blank=True)
-    otp_secret = models.TextField()
-    last_otp_step = models.BigIntegerField(default=-1)
     session_version = models.PositiveIntegerField(default=1)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['role'], condition=models.Q(role='OWNER'), name='accounts_single_owner')]
 
 class Shop(models.Model):
     name = models.CharField(max_length=120, default="QuincaPro")

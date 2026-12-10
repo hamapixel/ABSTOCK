@@ -9,7 +9,7 @@ class VerifiedSessionMiddleware:
         if request.user.is_authenticated:
             try:
                 profile = request.user.profile
-                verified = request.session.get("verified_version") == profile.session_version
+                verified = profile.role == Profile.Role.OWNER and request.session.get("verified_version") == profile.session_version
             except Profile.DoesNotExist:
                 verified = False
             if not verified:
