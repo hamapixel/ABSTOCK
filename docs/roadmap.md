@@ -1,7 +1,7 @@
 # Plan de développement QuincaPro
 
 P01 Fondation : Docker, monolithe Django modulaire, API versionnée, PostgreSQL, React TypeScript, design responsive clair/sombre.
-P02 Authentification : connexion, sécurité, utilisateurs, boutique, permissions.
+P02 Authentification : connexion simple, propriétaire unique, sécurité et boutique (sans vendeur ni double authentification).
 P03 Produits : catalogue paginé, recherche instantanée, unités, conditionnements, création individuelle ET multiligne, import/export Excel.
 P04 Stock : entrées et sorties multiligne, achats, fournisseurs et inventaire.
 P05 POS : catalogue sans longue liste déroulante, panier, ventes, paiements et raccourcis.
@@ -19,7 +19,7 @@ P11 Commercialisation : PWA, documentation, déploiement.
 - Enregistrement atomique du lot : aucune création partielle si une ligne est invalide.
 - Stock initial traçable par un mouvement, sans créer de stocks de conditionnement indépendants ; intégrer le service de mouvements complet en P04.
 - Présentation tableau compact sur PC et cartes sans débordement sur mobile.
-- Respect des permissions P02, prévention des doubles soumissions et tests.
+- Accès réservé au propriétaire authentifié, prévention des doubles soumissions et tests.
 
 ## Validation
 Une branche et une PR par phase. Tests backend et frontend, contrôle ordinateur et téléphone, contrôle permissions, présentation au responsable, validation explicite avant fusion. Pas de fonctionnalité commerciale simulée en P01.
