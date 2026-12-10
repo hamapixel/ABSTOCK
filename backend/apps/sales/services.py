@@ -31,4 +31,6 @@ def checkout(data,actor):
     sale=Sale.objects.create(reference="VTE-"+uuid4().hex[:16].upper(),request_id=data["request_id"],request_hash=fingerprint,movement=movement,customer_name=data["customer_name"],customer_phone=data["customer_phone"],payment_mode=mode,subtotal=subtotal,discount=discount,total=total,paid=paid,tendered=tendered,cost=movement.total,actor=actor)
     stock_lines=list(movement.lines.order_by("id"))
     SaleLine.objects.bulk_create([SaleLine(sale=sale,stock_line=line,unit_price=row["unit_price"],gross=gross,discount=row["discount"],total=gross-row["discount"]) for row,line,gross in zip(data["lines"],stock_lines,amounts)])
+    from apps.documents.services import issue_invoice
+    issue_invoice(sale)
     return sale,True

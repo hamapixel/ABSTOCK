@@ -1,0 +1,80 @@
+from io import BytesIO
+from xml.sax.saxutils import escape
+from decimal import Decimal
+from reportlab.lib import colors
+from reportlab.lib.enums import TA_RIGHT,TA_CENTER
+from reportlab.lib.pagesizes import A4,A5,landscape
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.lib.units import mm
+from reportlab.platypus import SimpleDocTemplate,Paragraph,Spacer,Table,TableStyle,Image,KeepTogether
+from django.utils import timezone
+
+def money(v):
+    return f"{Decimal(v):,.0f}".replace(","," ")
+
+def quantity(v):
+    return format(Decimal(v).normalize(),"f").replace(".",",")
+
+def render(doc,paper="A4",orientation="portrait"):
+    page=A4 if paper=="A4" else A5
+    if orientation=="landscape": page=landscape(page)
+    out=BytesIO()
+    margin=10*mm
+    pdf=SimpleDocTemplate(out,pagesize=page,rightMargin=margin,leftMargin=margin,topMargin=margin,bottomMargin=15*mm,title=doc.reference,author=doc.snapshot["shop"]["name"])
+    width=page[0]-2*margin-12
+    small=paper=="A5"
+    fs=8 if small else 9
+    normal=ParagraphStyle("normal",fontName="Helvetica",fontSize=fs,leading=fs+3,textColor=colors.HexColor("#182337"),splitLongWords=True)
+    bold=ParagraphStyle("bold",parent=normal,fontName="Helvetica-Bold")
+    right=ParagraphStyle("right",parent=normal,alignment=TA_RIGHT)
+    right_bold=ParagraphStyle("right_bold",parent=bold,alignment=TA_RIGHT)
+    title=ParagraphStyle("title",parent=bold,fontSize=16 if small else 20,leading=23,spaceAfter=5)
+    sub=ParagraphStyle("sub",parent=normal,textColor=colors.HexColor("#475569"))
+    white=ParagraphStyle("white",parent=bold,textColor=colors.white)
+    def p(v,style=normal):
+        return Paragraph(escape(str(v or "")).replace("\n","<br/>"),style)
+    def img(raw,w,h):
+        picture=Image(BytesIO(bytes(raw)))
+        scale=min(w/picture.imageWidth,h/picture.imageHeight)
+        picture.drawWidth=picture.imageWidth*scale;picture.drawHeight=picture.imageHeight*scale
+        picture.hAlign="CENTER"
+        return picture
+    s=doc.snapshot;shop=s["shop"];story=[]
+    if doc.header:
+        story.extend([img(doc.header,width,28*mm),Spacer(1,3*mm)])
+    info=[p(shop["name"],title)]
+    for value in (shop.get("slogan"),shop.get("address")," · ".join(x for x in (shop.get("phone"),shop.get("email")) if x)," · ".join(f"{k.upper()} : {shop[k]}" for k in ("nif","rccm") if shop.get(k))):
+        if value: info.append(p(value,sub))
+    if doc.logo:
+        top=Table([[img(doc.logo,23*mm,23*mm),info]],colWidths=[27*mm,width-27*mm])
+        top.setStyle(TableStyle([("VALIGN",(0,0),(-1,-1),"TOP"),("LEFTPADDING",(0,0),(-1,-1),0)]))
+        story.append(top)
+    else: story.extend(info)
+    story.append(Spacer(1,4*mm))
+    label={"INVOICE":"FACTURE","QUOTE":"DEVIS","PROFORMA":"FACTURE PROFORMA"}[doc.kind]
+    story.extend([p(label,title),p(doc.reference,bold),p("Date : "+timezone.localtime(doc.issued_at).strftime("%d/%m/%Y %H:%M"),sub)])
+    if s.get("sale_reference"): story.append(p("Vente : "+s["sale_reference"],sub))
+    if s.get("valid_until"): story.append(p("Valable jusqu'au : "+s["valid_until"],sub))
+    story.extend([Spacer(1,3*mm),p("Client : "+(doc.customer_name or "Client comptant"),bold)])
+    if s.get("customer_phone"): story.append(p("Téléphone : "+s["customer_phone"]))
+    if doc.kind!="INVOICE": story.append(p("Document non encaissé — ne constitue pas une vente.",sub))
+    story.append(Spacer(1,3*mm))
+    rows=[[p(x,white) for x in ("Désignation","Qté / unité","P.U.","Remise","Montant")]]
+    for line in s["rows"]:
+        rows.append([p(line["name"]),p(quantity(line["quantity"])+" "+line["unit"]),p(money(line["price"]),right),p(money(line["discount"]),right),p(money(line["total"]),right_bold)])
+    table=Table(rows,colWidths=[width*x for x in (.35,.18,.15,.14,.18)],repeatRows=1,hAlign="LEFT")
+    table.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.HexColor("#203653")),("ROWBACKGROUNDS",(0,1),(-1,-1),[colors.white,colors.HexColor("#f1f5f9")]),("VALIGN",(0,0),(-1,-1),"TOP"),("LEFTPADDING",(0,0),(-1,-1),4),("RIGHTPADDING",(0,0),(-1,-1),4),("TOPPADDING",(0,0),(-1,-1),5),("BOTTOMPADDING",(0,0),(-1,-1),5),("LINEBELOW",(0,1),(-1,-1),.25,colors.HexColor("#dbe2ea"))]))
+    story.extend([table,Spacer(1,4*mm)])
+    values=[("Sous-total",s["subtotal"]),("Remises",s["discount"]),("TOTAL FCFA",doc.total)]
+    if doc.kind=="INVOICE": values.extend([("Payé FCFA",s["paid"]),("Reste à payer FCFA",s["remaining"])])
+    summary=Table([[p(k,bold),p(money(v),right_bold)] for k,v in values],colWidths=[width*.58,width*.42],hAlign="RIGHT")
+    summary.setStyle(TableStyle([("BACKGROUND",(0,2),(-1,2),colors.HexColor("#e2e8f0")),("LINEBELOW",(0,0),(-1,-1),.25,colors.HexColor("#dbe2ea")),("VALIGN",(0,0),(-1,-1),"TOP")]))
+    story.append(KeepTogether([summary]))
+    for caption,key in (("Mode de paiement","payment_mode"),("Observation","note"),("Conditions","terms"),("","footer")):
+        if s.get(key): story.extend([Spacer(1,3*mm),p((caption+" : " if caption else "")+s[key],sub)])
+    def page_footer(canvas,d):
+        canvas.saveState();canvas.setFont("Helvetica",8);canvas.setFillColor(colors.HexColor("#475569"))
+        canvas.drawString(margin,8*mm,doc.reference);canvas.drawRightString(page[0]-margin,8*mm,f"Page {d.page}")
+        canvas.restoreState()
+    pdf.build(story,onFirstPage=page_footer,onLaterPages=page_footer)
+    return out.getvalue()
