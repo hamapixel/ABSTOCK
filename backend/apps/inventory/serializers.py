@@ -39,12 +39,15 @@ class MovementSerializer(serializers.ModelSerializer):
     supplier_name=serializers.CharField(source="supplier.name",read_only=True,default="")
     actor_name=serializers.CharField(source="actor.username",read_only=True)
     remaining=serializers.SerializerMethodField()
+    paid=serializers.SerializerMethodField()
+    initial_paid=serializers.DecimalField(source="paid",max_digits=24,decimal_places=0,read_only=True)
+    def get_paid(self,obj): return str(getattr(obj,"net_paid",obj.paid))
     lines=LineSerializer(many=True,read_only=True)
     def get_remaining(self,obj):
-        return str(obj.total-obj.paid) if obj.kind=="IN" and obj.reason=="ACHAT" else "0"
+        return str(obj.total-getattr(obj,"net_paid",obj.paid)) if obj.kind=="IN" and obj.reason=="ACHAT" else "0"
     class Meta:
         model=Movement
-        fields=["id","reference","kind","reason","note","supplier","supplier_name","total","paid","remaining","payment_mode","actor_name","created_at","lines"]
+        fields=["id","reference","kind","reason","note","supplier","supplier_name","total","paid","initial_paid","remaining","payment_mode","actor_name","created_at","lines"]
 
 class MovementSummarySerializer(MovementSerializer):
     class Meta(MovementSerializer.Meta):

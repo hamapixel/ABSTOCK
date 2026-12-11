@@ -1,0 +1,31 @@
+from io import BytesIO
+from xml.sax.saxutils import escape
+from django.utils import timezone
+from reportlab.lib.pagesizes import A4,A5,landscape
+from reportlab.lib.styles import getSampleStyleSheet
+from reportlab.lib import colors
+from reportlab.platypus import SimpleDocTemplate,Paragraph,Table,TableStyle,Spacer
+from apps.accounts.services import get_shop
+
+def money(v): return f"{v:,.0f}".replace(","," ")+" FCFA"
+def document(title,rows,notes,paper="A4",orientation="portrait"):
+    out=BytesIO();size=A4 if paper=="A4" else A5
+    if orientation=="landscape": size=landscape(size)
+    styles=getSampleStyleSheet();shop=get_shop()
+    def p(s,style="Normal"): return Paragraph(escape(str(s)),styles[style])
+    story=[p(shop.name,"Title"),p(shop.address),p(shop.phone),Spacer(1,10),p(title,"Heading1")]
+    width=size[0]-84
+    table=Table([[p(k),p(v)] for k,v in rows],colWidths=[width*.58,width*.42],hAlign="LEFT")
+    table.setStyle(TableStyle([("VALIGN",(0,0),(-1,-1),"TOP"),("ROWBACKGROUNDS",(0,0),(-1,-1),[colors.HexColor("#f1f5f9"),colors.white]),("BOTTOMPADDING",(0,0),(-1,-1),5),("TOPPADDING",(0,0),(-1,-1),5)]))
+    story.extend([table,Spacer(1,10),*[p(n) for n in notes]])
+    SimpleDocTemplate(out,pagesize=size,leftMargin=36,rightMargin=36,topMargin=30,bottomMargin=30,title=title).build(story)
+    return out.getvalue()
+def render(s,start,end,paper,orientation):
+    labels=[("Ventes nettes","sales"),("Coût marchandises vendues","cost"),("Bénéfice brut","gross_profit"),("Dépenses nettes","expenses"),("Bénéfice net estimé","net_profit"),("Encaissements ventes","sale_paid"),("Recouvrement clients","debt_collected"),("Remboursements clients","refunds"),("Achats","purchases"),("Règlements achats initiaux","purchase_paid"),("Règlements fournisseurs ultérieurs","supplier_paid"),("Total entrées d’argent","incoming"),("Total sorties d’argent","outgoing"),("Flux net","cash_flow"),("Créances clients actuelles","customer_debt"),("Dettes fournisseurs actuelles","supplier_debt")]
+    dates=f"{start:%d/%m/%Y} — {end:%d/%m/%Y}" if start else "Toutes les dates"
+    return document("Situation financière · "+dates,[(label,money(s[k])) for label,k in labels],["Flux enregistré, hors fonds de caisse initial, apports et retraits non enregistrés. Bénéfice estimé hors ajustements de stock manuels et autres charges non saisies. Les corrections sont imputées à leur date réelle."],paper,orientation)
+def render_entry(obj):
+    rows=[("Référence",obj.reference),("Date",timezone.localtime(obj.created_at).strftime("%d/%m/%Y %H:%M")),("Montant",money(obj.amount)),("Mode",obj.payment_mode),("Motif",obj.note),("Utilisateur",obj.actor.username)]
+    if obj.purchase_id: rows.extend([("Achat",obj.purchase.reference),("Fournisseur",obj.purchase.supplier.name)])
+    if obj.original_id: rows.append(("Dépense annulée",obj.original.reference))
+    return document(obj.get_kind_display(),rows,[],paper="A5")

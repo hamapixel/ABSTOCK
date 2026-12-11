@@ -10,4 +10,5 @@ import './stock/stock.css';
 import './pos/pos.css';
 import './documents/documents.css';
 import './receivables/receivables.css';
+import './finance/finance.css';
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);

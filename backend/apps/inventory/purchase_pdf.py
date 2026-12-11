@@ -36,9 +36,10 @@ def render(m,paper="A4",orientation="portrait"):
     table=Table(rows,colWidths=[width*x for x in (.38,.22,.20,.20)],repeatRows=1,hAlign="LEFT")
     table.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.HexColor("#203653")),("ROWBACKGROUNDS",(0,1),(-1,-1),[colors.white,colors.HexColor("#f1f5f9")]),("VALIGN",(0,0),(-1,-1),"TOP"),("LEFTPADDING",(0,0),(-1,-1),4),("RIGHTPADDING",(0,0),(-1,-1),4),("TOPPADDING",(0,0),(-1,-1),5),("BOTTOMPADDING",(0,0),(-1,-1),5)]))
     story.extend([table,Spacer(1,4*mm)])
-    totals=Table([[p(label,bold),p(money(value),right)] for label,value in (("TOTAL FCFA",m.total),("Payé FCFA",m.paid),("Reste FCFA",m.total-m.paid))],colWidths=[width*.6,width*.4])
+    totals=Table([[p(label,bold),p(money(value),right)] for label,value in (("TOTAL FCFA",m.total),("Payé à l’achat FCFA",m.paid),("Reste initial FCFA",m.total-m.paid))],colWidths=[width*.6,width*.4])
     totals.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.HexColor("#e2e8f0")),("LEFTPADDING",(0,0),(-1,-1),4),("RIGHTPADDING",(0,0),(-1,-1),4)]))
     story.append(KeepTogether([totals]))
+    story.extend([Spacer(1,2*mm),p("Bon d’origine : les règlements ultérieurs figurent dans Finances.")])
     if m.payment_mode: story.extend([Spacer(1,2*mm),p("Mode : "+m.payment_mode)])
     if m.note: story.extend([Spacer(1,2*mm),p("Observation : "+m.note)])
     def footer(canvas,d):

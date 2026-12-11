@@ -1,0 +1,3 @@
+import {describe,it,expect} from 'vitest';
+import {paymentAmount,validAmount,pendingKey} from './types';
+describe('finance',()=>{it('calculates exact integer halves',()=>{expect(paymentAmount('101','half','')).toBe('50');expect(paymentAmount('999999999999999999999999','all','')).toBe('999999999999999999999999');});it('rejects invalid or excess amounts',()=>{expect(validAmount('101','100')).toBe(false);expect(validAmount('100','100')).toBe(true);expect(validAmount('0')).toBe(false);expect(validAmount('1.5')).toBe(false);});it('scopes recovery by owner',()=>expect(pendingKey(1)).not.toBe(pendingKey(2)));});
