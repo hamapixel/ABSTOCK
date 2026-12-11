@@ -11,9 +11,9 @@ describe('SweetAlert2 feedback isolation',()=>{
    return thenable as unknown as PromiseLike<unknown>;
   });
   await showSuccess('Versement enregistré','115 000 FCFA');
-  expect(calls[0]).toMatchObject({icon:'success',title:'Versement enregistré',toast:true});
+  expect(calls[0]).toMatchObject({icon:'success',title:'Versement enregistré',toast:false,position:'center',showConfirmButton:true,confirmButtonText:'OK'});
   await showProblem('Montant invalide');
-  expect(calls[1]).toMatchObject({icon:'warning',text:'Montant invalide'});
+  expect(calls[1]).toMatchObject({icon:'warning',text:'Montant invalide',toast:false,position:'center'});
  });
  it('does not throw when the notification fails synchronously',async()=>{
   let calls=0;
