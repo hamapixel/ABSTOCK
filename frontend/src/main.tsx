@@ -1,6 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
+import {registerPwa} from './pwa/register';
+registerPwa();
 import 'sweetalert2/dist/sweetalert2.min.css';
 import './styles.css';
 import './auth.css';

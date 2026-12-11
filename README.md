@@ -25,3 +25,6 @@ Le port 8050 peut être modifié dans .env. Le backend et PostgreSQL ne publient
 Les paramètres de développement (dont DEBUG et les secrets d'exemple) ne doivent pas être utilisés en production. Le serveur Django et Vite sont des serveurs de développement. Aucune donnée commerciale réelle ne doit être saisie à ce stade.
 
 Voir [plan de développement](docs/roadmap.md). Ne fusionner une phase qu'après validation du responsable.
+
+## Production et installation
+Voir [P11 — déploiement et contrôles](docs/p11.md). Le fichier compose.production.yaml utilise Gunicorn et Nginx derrière un proxy HTTPS. La PWA s’installe depuis le navigateur ; elle ne permet pas d'encaisser hors connexion.

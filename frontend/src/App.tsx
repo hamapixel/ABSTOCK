@@ -3,6 +3,7 @@ import { Box, Package, Warehouse, ShoppingCart, FileText, Wallet, House, Moon, S
 import { resolveTheme,type Theme } from './theme';
 import { api,type Session } from './auth';
 import Login from './Login';
+import Install from './pwa/Install';
 const Products=lazy(()=>import('./products/Products'));
 const Stock=lazy(()=>import('./stock/Stock'));
 const MovementForm=lazy(()=>import('./stock/MovementForm'));
@@ -56,6 +57,6 @@ function Application(){
       {screen==='documents'&&<Documents initialDoc={issuedDoc} onNew={kind=>{setIssuedDoc(null);setOffer(kind);}}/>}
       {screen==='versements'&&<Versements ownerId={session.user.id}/>}
       {screen==='finance'&&<Finance ownerId={session.user.id}/>}
-      {screen==='shop'&&<div className="products-page"><ShopPanel shop={session.shop} onSaved={shop=>setSession(s=>s?{...s,shop}:s)}/><Branding/><Backups/></div>}
-      <footer>QuincaPro · BG DIGIT · Développement</footer></main></div></div>
+      {screen==='shop'&&<div className="products-page"><ShopPanel shop={session.shop} onSaved={shop=>setSession(s=>s?{...s,shop}:s)}/><Install/><Branding/><Backups/></div>}
+      <footer>QuincaPro · BG DIGIT · v1.0</footer></main></div></div>
 }

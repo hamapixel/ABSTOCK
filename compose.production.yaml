@@ -1,0 +1,70 @@
+# Standalone production stack. TLS termination is external (Coolify/Traefik).
+# Only frontend:8080 should be routed; no public DB or backend port.
+x-backend-env: &backend-env
+  DJANGO_SETTINGS_MODULE: config.production
+  DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Production secret required}
+  PUBLIC_HOST: ${PUBLIC_HOST:?Production domain required}
+  POSTGRES_DB: ${POSTGRES_DB:-quincapro}
+  POSTGRES_USER: ${POSTGRES_USER:-quincapro}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Production password required}
+  POSTGRES_HOST: db
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-quincapro}
+      POSTGRES_USER: ${POSTGRES_USER:-quincapro}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Production password required}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+  backend:
+    build: ./backend
+    environment: *backend-env
+    volumes:
+      - backup_data:/app/backups
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["sh","-c","python manage.py migrate --noinput && python manage.py check --deploy --fail-level ERROR && exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 2 --threads 2 --timeout 960 --access-logfile - --error-logfile -"]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request; urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8000/api/v1/health/ready/',headers={'Host':'backend','X-Forwarded-Proto':'https'}),timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    restart: unless-stopped
+  backup:
+    build: ./backend
+    environment: *backend-env
+    volumes:
+      - backup_data:/app/backups
+    depends_on:
+      backend:
+        condition: service_healthy
+    command: ["python","manage.py","backup_scheduler"]
+    restart: unless-stopped
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.production
+    depends_on:
+      backend:
+        condition: service_healthy
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD","wget","-q","-O","/dev/null","http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+volumes:
+  postgres_data:
+  backup_data:
