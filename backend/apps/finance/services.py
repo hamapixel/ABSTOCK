@@ -12,7 +12,7 @@ from apps.inventory.models import Movement
 from apps.inventory.services import digest
 from apps.sales.models import Sale
 from apps.receivables.models import Adjustment
-from .models import Entry
+from .models import Entry,Versement
 
 ZERO=Decimal(0)
 money=DecimalField(max_digits=32,decimal_places=0)
@@ -55,12 +55,15 @@ def summary(start,end):
         supplier=sum_fields(e.filter(kind="SUPPLIER"),"amount")["amount"]
         sales=s["total"]-a["credit"];cost=s["cost"]-a["cost_reversed"]
         gross=sales-cost;expenses=expense-reversal
-        incoming=s["paid"]+a["collected"]+reversal
-        outgoing=a["refunded"]+p["paid"]+supplier+expense
+        v=during(Versement.objects.all(),start,end)
+        deposits=sum_fields(v.filter(original__isnull=True),"amount")["amount"]
+        deposit_cancellations=sum_fields(v.filter(original__isnull=False),"amount")["amount"]
+        incoming=s["paid"]+a["collected"]+reversal+deposits
+        outgoing=a["refunded"]+p["paid"]+supplier+expense+deposit_cancellations
         # Outstanding balances are as of today, regardless of the period filter.
         sa=sum_fields(Sale.objects.all(),"total","paid");aa=sum_fields(Adjustment.objects.all(),"credit","collected","refunded")
         pa=sum_fields(purchases(),"total","paid");sp=sum_fields(Entry.objects.filter(kind="SUPPLIER"),"amount")["amount"]
-        return {"sales":sales,"sales_initial":s["total"],"credits":a["credit"],"cost":cost,"gross_profit":gross,"expenses":expenses,"expense_paid":expense,"expense_reversed":reversal,"net_profit":gross-expenses,"sale_paid":s["paid"],"debt_collected":a["collected"],"refunds":a["refunded"],"purchases":p["total"],"purchase_paid":p["paid"],"supplier_paid":supplier,"incoming":incoming,"outgoing":outgoing,"cash_flow":incoming-outgoing,"customer_debt":sa["total"]-sa["paid"]-aa["credit"]-aa["collected"]+aa["refunded"],"supplier_debt":pa["total"]-pa["paid"]-sp}
+        return {"deposits":deposits,"deposit_cancellations":deposit_cancellations,"sales":sales,"sales_initial":s["total"],"credits":a["credit"],"cost":cost,"gross_profit":gross,"expenses":expenses,"expense_paid":expense,"expense_reversed":reversal,"net_profit":gross-expenses,"sale_paid":s["paid"],"debt_collected":a["collected"],"refunds":a["refunded"],"purchases":p["total"],"purchase_paid":p["paid"],"supplier_paid":supplier,"incoming":incoming,"outgoing":outgoing,"cash_flow":incoming-outgoing,"customer_debt":sa["total"]-sa["paid"]-aa["credit"]-aa["collected"]+aa["refunded"],"supplier_debt":pa["total"]-pa["paid"]-sp}
 
 def serialized(data): return {k:str(v) if isinstance(v,Decimal) else v for k,v in data.items()}
 
@@ -80,6 +83,8 @@ def journal(start,end):
         row(Entry.objects.filter(kind="EXPENSE"),"EXPENSE",ref(),mode(),desc("note"),amount("amount"),"OUT"),
         row(Entry.objects.filter(kind="SUPPLIER"),"SUPPLIER",ref(),mode(),desc("purchase__supplier__name"),amount("amount"),"OUT"),
         row(Entry.objects.filter(kind="REVERSAL"),"REVERSAL",ref(),mode(),desc("note"),amount("amount"),"IN"),
+        row(Versement.objects.filter(original__isnull=True),"DEPOSIT",ref(),mode(),desc("client_name"),amount("amount"),"IN"),
+        row(Versement.objects.filter(original__isnull=False),"DEPOSIT_CANCEL",ref(),mode(),desc("client_name"),amount("amount"),"OUT"),
     ]
     return sources[0].union(*sources[1:],all=True).order_by("-created_at","event_kind","-event_id")
 

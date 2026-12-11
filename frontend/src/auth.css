@@ -65,3 +65,12 @@
 .login-footer>span:first-child{display:flex;gap:5px;align-items:center}
 @media(max-width:420px){.login-page{padding-inline:12px}.login-page .login-card{padding:21px 18px;border-radius:17px}.login-company-name{font-size:19px}}
 @media(max-height:620px){.login-page{padding-top:50px}.login-identity{margin-bottom:12px}.login-company-logo{height:60px}.login-company-logo img{max-height:56px}.login-company-logo .brand-icon{width:52px;height:52px}.login-card h1{margin-bottom:15px}.login-footer{margin-top:14px;padding-top:10px}}
+
+/* Slightly larger, more comfortable navigation with all destinations reachable. */
+.sidebar .desktop-nav{gap:4px;overflow-y:auto;scrollbar-width:none}
+.sidebar .desktop-nav .nav-button{font-size:14px;font-weight:550;min-height:46px;padding:10px 12px;gap:12px}
+.sidebar .desktop-nav .nav-button svg{width:21px;height:21px;flex:none}
+.sidebar .desktop-nav .nav-button.selected{font-weight:650}
+.sidebar .mobile-all-nav .nav-button{font-size:12px;min-height:62px}
+@media(min-width:701px) and (max-height:680px){.sidebar .desktop-nav .nav-button{min-height:39px;padding:7px 9px;font-size:13px}.sidebar .desktop-nav{gap:2px}}
+@media(min-width:701px) and (max-width:1000px){.sidebar .desktop-nav .nav-button{font-size:13px;gap:9px}}

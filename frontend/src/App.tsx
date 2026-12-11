@@ -1,5 +1,5 @@
 import { useEffect,useState } from 'react';
-import { Box, Package, Warehouse, ShoppingCart, FileText, Wallet, House, Moon, Sun, Settings, LogOut, PanelLeftClose, PanelLeftOpen, Truck, ReceiptText, Menu, X, ChartNoAxesCombined } from 'lucide-react';
+import { Box, Package, Warehouse, ShoppingCart, FileText, Wallet, House, Moon, Sun, Settings, LogOut, PanelLeftClose, PanelLeftOpen, Truck, ReceiptText, Menu, X, ChartNoAxesCombined, Banknote } from 'lucide-react';
 import { resolveTheme,type Theme } from './theme';
 import { api,type Session } from './auth';
 import Login from './Login';
@@ -13,12 +13,13 @@ import Branding from './documents/Branding';
 import Receivables from './receivables/Receivables';
 import Finance from './finance/Finance';
 import Dashboard from './dashboard/Dashboard';
+import Versements from './versements/Versements';
 import OfferForm from './documents/OfferForm';
 import type {Doc} from './documents/types';
 import { ShopPanel } from './Admin';
 
 function initialTheme():Theme{let saved:string|null=null;try{saved=localStorage.getItem('quincapro-theme');}catch{}return resolveTheme(saved,window.matchMedia('(prefers-color-scheme: dark)').matches);}
-type Screen='home'|'shop'|'products'|'stock'|'pos'|'documents'|'receivables'|'sales'|'purchases'|'finance';
+type Screen='home'|'shop'|'products'|'stock'|'pos'|'documents'|'receivables'|'sales'|'purchases'|'finance'|'versements';
 export default function App(){
   const [theme,setTheme]=useState<Theme>(initialTheme),[session,setSession]=useState<Session|null>(null),[error,setError]=useState(''),[retry,setRetry]=useState(0),[screen,setScreen]=useState<Screen>(()=>window.location.hash==='#pos'?'pos':'home'),[collapsed,setCollapsed]=useState(false),[busy,setBusy]=useState(false);
   const [mobileMenu,setMobileMenu]=useState(false);
@@ -37,7 +38,7 @@ export default function App(){
   if(screen==='pos')return <POS key={session.user.id} ownerId={session.user.id} shop={session.shop} theme={theme} onTheme={toggle} onExit={()=>setScreen('home')}/>;
   if(screen==='documents'&&offer)return <OfferForm key={offer} kind={offer} shopName={session.shop.name} theme={theme} onTheme={toggle} onBack={()=>setOffer(null)} onDone={d=>{setIssuedDoc(d);setOffer(null);}}/>;
   if((screen==='stock'||screen==='purchases')&&receiving)return <div className="pos-shell"><header className="pos-header"><div className="pos-brand"><span className="brand-icon"><Warehouse size={22}/></span><div><strong>{session.shop.name}</strong><small>APPROVISIONNEMENT</small></div></div><button className="icon-button" onClick={toggle} aria-label="Changer de thème">{theme==='light'?<Moon size={20}/>:<Sun size={20}/>}</button></header><main className="pos-main products-page"><MovementForm kind="IN" onCancel={()=>setReceiving(false)} onDone={m=>{setReceived(m);setReceiving(false);setScreen(m.reason==='ACHAT'?'purchases':'stock');}}/></main></div>;
-  const nav=[{id:'home' as Screen,label:'Accueil',Icon:House},{id:'products' as Screen,label:'Produits',Icon:Package},{id:'stock' as Screen,label:'Stock',Icon:Warehouse},{id:'purchases' as Screen,label:'Achats',Icon:Truck},{id:'pos' as Screen,label:'Vendre',Icon:ShoppingCart},{id:'sales' as Screen,label:'Ventes',Icon:ReceiptText},{id:'documents' as Screen,label:'Documents',Icon:FileText},{id:'receivables' as Screen,label:'Débiteurs',Icon:Wallet},{id:'finance' as Screen,label:'Finances',Icon:ChartNoAxesCombined},{id:'shop' as Screen,label:'Paramètres',Icon:Settings}];
+  const nav=[{id:'home' as Screen,label:'Accueil',Icon:House},{id:'products' as Screen,label:'Produits',Icon:Package},{id:'stock' as Screen,label:'Stock',Icon:Warehouse},{id:'purchases' as Screen,label:'Achats',Icon:Truck},{id:'pos' as Screen,label:'Vendre',Icon:ShoppingCart},{id:'sales' as Screen,label:'Ventes',Icon:ReceiptText},{id:'versements' as Screen,label:'Versements',Icon:Banknote},{id:'documents' as Screen,label:'Documents',Icon:FileText},{id:'receivables' as Screen,label:'Débiteurs',Icon:Wallet},{id:'finance' as Screen,label:'Finances',Icon:ChartNoAxesCombined},{id:'shop' as Screen,label:'Paramètres',Icon:Settings}];
   const quick=['home','pos','sales','purchases'];
   const navButton=({id,label,Icon}:typeof nav[number],mobile=false)=><button key={id} className={screen===id?'nav-button selected':'nav-button'} aria-current={screen===id?'page':undefined} aria-label={label} title={label} onClick={()=>navigate(id)}><Icon size={20}/><span>{mobile&&id==='purchases'?'Achats':label}</span></button>;
   return <div className={collapsed?'layout collapsed':'layout'}>
@@ -51,6 +52,7 @@ export default function App(){
       {(screen==='stock'||screen==='purchases')&&<Stock key={screen} shop={session.shop} initialView={screen==='purchases'?'purchases':stockNotices?'notices':'history'} initialMovement={received} onReceive={()=>{setReceived(null);setReceiving(true);}} onSection={v=>navigate(v==='purchases'?'purchases':'stock')}/>}
       {(screen==='receivables'||screen==='sales')&&<Receivables key={screen} ownerId={session.user.id} initialView={screen==='sales'?'sales':'clients'} onSection={v=>navigate(v==='sales'?'sales':'receivables')}/>}
       {screen==='documents'&&<Documents initialDoc={issuedDoc} onNew={kind=>{setIssuedDoc(null);setOffer(kind);}}/>}
+      {screen==='versements'&&<Versements ownerId={session.user.id}/>}
       {screen==='finance'&&<Finance ownerId={session.user.id}/>}
       {screen==='shop'&&<div className="products-page"><ShopPanel shop={session.shop} onSaved={shop=>setSession(s=>s?{...s,shop}:s)}/><Branding/></div>}
       <footer>QuincaPro · BG DIGIT · Développement</footer></main></div></div>
