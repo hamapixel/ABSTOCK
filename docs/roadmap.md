@@ -23,3 +23,5 @@ P11 Commercialisation : PWA, documentation, déploiement.
 
 ## Validation
 Une branche et une PR par phase. Tests backend et frontend, contrôle ordinateur et téléphone, contrôle permissions, présentation au responsable, validation explicite avant fusion. Pas de fonctionnalité commerciale simulée en P01.
+
+P10 : sauvegardes PostgreSQL, historique de sécurité, restauration en maintenance et chargement différé des écrans. Voir p10.md.

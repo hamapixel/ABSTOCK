@@ -4,11 +4,16 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
 # P01: local development only, never deploy this settings module publicly.
-DEBUG = True
+DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "backend"]
+# Local HTTP remains supported. Production configuration is separate (P11).
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = "DENY"
+DATA_UPLOAD_MAX_MEMORY_SIZE = 12 * 1024 * 1024
+BACKUP_DIR = Path(os.environ.get("BACKUP_DIR", "/app/backups"))
 INSTALLED_APPS = [
     "django.contrib.auth", "django.contrib.contenttypes",
-    "django.contrib.sessions", "rest_framework", "apps.core", "apps.accounts", "apps.products", "apps.inventory", "apps.sales", "apps.documents", "apps.receivables", "apps.finance", "apps.dashboard",
+    "django.contrib.sessions", "rest_framework", "apps.core", "apps.accounts", "apps.products", "apps.inventory", "apps.sales", "apps.documents", "apps.receivables", "apps.finance", "apps.dashboard", "apps.backups",
 ]
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",

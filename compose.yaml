@@ -20,6 +20,8 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-quincapro}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_HOST: db
+    volumes:
+      - backup_data:/app/backups
     depends_on:
       db:
         condition: service_healthy
@@ -30,6 +32,21 @@ services:
       timeout: 4s
       retries: 20
       start_period: 10s
+  backup:
+    build: ./backend
+    environment:
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-quincapro}
+      POSTGRES_USER: ${POSTGRES_USER:-quincapro}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_HOST: db
+    volumes:
+      - backup_data:/app/backups
+    depends_on:
+      backend:
+        condition: service_healthy
+    command: ["python", "manage.py", "backup_scheduler"]
+    restart: unless-stopped
   frontend:
     build: ./frontend
     depends_on:
@@ -39,3 +56,4 @@ services:
       - "127.0.0.1:${APP_PORT:-8050}:5173"
 volumes:
   postgres_data:
+  backup_data:
