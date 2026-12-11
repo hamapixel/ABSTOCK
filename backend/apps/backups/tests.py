@@ -39,7 +39,9 @@ class BackupTests(TestCase):
         with ZipFile(BytesIO(b"".join(result.streaming_content))) as archive:
             self.assertEqual(archive.read(name),b"PGDMP-test")
             self.assertIn(name.removesuffix(".dump")+".json",archive.namelist())
-        result.close()
+        # Django's test client closes the streaming response after iteration.
+        # Closing again sends request_finished outside the test client's guard.
+        self.assertTrue(result.closed)
         self.assertIn("attachment",result["Content-Disposition"])
         self.assertTrue(SecurityEvent.objects.filter(action="backup_download").exists())
         self.assertGreaterEqual(self.client.get("/api/v1/security/audit/").json()["count"],2)
