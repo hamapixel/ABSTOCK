@@ -3,6 +3,7 @@ import { Box, Package, Warehouse, ShoppingCart, FileText, Wallet, House, Moon, S
 import { resolveTheme,type Theme } from './theme';
 import { api,type Session } from './auth';
 import Login from './Login';
+import Install from './pwa/Install';
 const Products=lazy(()=>import('./products/Products'));
 const Stock=lazy(()=>import('./stock/Stock'));
 const MovementForm=lazy(()=>import('./stock/MovementForm'));
@@ -47,7 +48,7 @@ function Application(){
     <aside className="sidebar"><a className="brand" href="#accueil" onClick={()=>navigate('home')}><span className="brand-icon"><Box size={24}/></span><span className="brand-label">QuincaPro<small>BG DIGIT</small></span></a>
       <nav className="desktop-nav" aria-label="Navigation principale">{nav.map(item=>navButton(item))}</nav><nav className="mobile-quick-nav" aria-label="Accès rapides">{nav.filter(item=>quick.includes(item.id)).map(item=>navButton(item,true))}<button className={'nav-button'+(!quick.includes(screen)?' selected':'')} aria-label="Tous les menus" aria-expanded={mobileMenu} aria-controls="mobile-all-nav" onClick={()=>setMobileMenu(v=>!v)}>{mobileMenu?<X size={20}/>:<Menu size={20}/>}<span>Menu</span></button></nav>{mobileMenu&&<><button type="button" className="mobile-menu-backdrop" aria-label="Fermer le menu" onClick={()=>setMobileMenu(false)}/><nav id="mobile-all-nav" className="mobile-all-nav" aria-label="Tous les modules">{nav.map(item=>navButton(item))}</nav></>}
     </aside>
-    <div className="workspace"><header className="topbar"><div className="topbar-title"><button className="icon-button desktop-only" onClick={()=>setCollapsed(!collapsed)} aria-label={collapsed?'Développer le menu':'Réduire le menu'}>{collapsed?<PanelLeftOpen/>:<PanelLeftClose/>}</button><strong>{session.shop.name}</strong></div><div className="topbar-actions"><button className="icon-button" onClick={toggle} aria-label="Changer de thème">{theme==='light'?<Moon size={20}/>:<Sun size={20}/>}</button><button className="icon-button" disabled={busy} onClick={signOut} aria-label="Se déconnecter"><LogOut size={20}/></button></div></header>
+    <div className="workspace"><header className="topbar"><div className="topbar-title"><button className="icon-button desktop-only" onClick={()=>setCollapsed(!collapsed)} aria-label={collapsed?'Développer le menu':'Réduire le menu'}>{collapsed?<PanelLeftOpen/>:<PanelLeftClose/>}</button><strong>{session.shop.name}</strong></div><div className="topbar-actions"><Install/><button className="icon-button" onClick={toggle} aria-label="Changer de thème">{theme==='light'?<Moon size={20}/>:<Sun size={20}/>}</button><button className="icon-button" disabled={busy} onClick={signOut} aria-label="Se déconnecter"><LogOut size={20}/></button></div></header>
     <main id="accueil">{error&&<p className="form-error" role="alert">{error}</p>}
       {screen==='home'&&<Dashboard onNavigate={navigate} onReceive={()=>{navigate('purchases');setReceiving(true);}} onNotifications={()=>{navigate('stock');setStockNotices(true);}}/>}
       {screen==='products'&&<Products/>}
@@ -57,5 +58,5 @@ function Application(){
       {screen==='versements'&&<Versements ownerId={session.user.id}/>}
       {screen==='finance'&&<Finance ownerId={session.user.id}/>}
       {screen==='shop'&&<div className="products-page"><ShopPanel shop={session.shop} onSaved={shop=>setSession(s=>s?{...s,shop}:s)}/><Branding/><Backups/></div>}
-      <footer>QuincaPro · BG DIGIT · Développement</footer></main></div></div>
+      <footer>QuincaPro · BG DIGIT · v1.0</footer></main></div></div>
 }

@@ -10,3 +10,6 @@ coverage/
 .vite/
 *.sqlite3
 .DS_Store
+
+.env.production
+.env.production.local
