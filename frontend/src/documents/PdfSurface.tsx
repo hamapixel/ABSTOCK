@@ -15,7 +15,7 @@ export default function PdfSurface({url,title}:{url:string;title:string}){
    const response=await fetch(url,{credentials:'same-origin',cache:'no-store',signal:controller.signal});
    if(!response.ok||!response.headers.get('content-type')?.includes('application/pdf'))throw Error('PDF indisponible.');
    const data=new Uint8Array(await response.arrayBuffer());if(!active)return;
-   const task=getDocument({data,isEvalSupported:false});destroy=()=>task.destroy();
+   const task=getDocument({data});destroy=()=>task.destroy();
    const pdf=await task.promise;const result:Sheet[]=[];
    for(let i=1;i<=pdf.numPages;i++){
     if(!active)return;
