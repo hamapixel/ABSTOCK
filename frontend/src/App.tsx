@@ -1,26 +1,28 @@
-import { useEffect,useState } from 'react';
+import { useEffect,useState,lazy,Suspense } from 'react';
 import { Box, Package, Warehouse, ShoppingCart, FileText, Wallet, House, Moon, Sun, Settings, LogOut, PanelLeftClose, PanelLeftOpen, Truck, ReceiptText, Menu, X, ChartNoAxesCombined, Banknote } from 'lucide-react';
 import { resolveTheme,type Theme } from './theme';
 import { api,type Session } from './auth';
 import Login from './Login';
-import Products from './products/Products';
-import Stock from './stock/Stock';
-import MovementForm from './stock/MovementForm';
+const Products=lazy(()=>import('./products/Products'));
+const Stock=lazy(()=>import('./stock/Stock'));
+const MovementForm=lazy(()=>import('./stock/MovementForm'));
 import type {Movement} from './stock/types';
-import POS from './pos/POS';
-import Documents from './documents/Documents';
-import Branding from './documents/Branding';
-import Receivables from './receivables/Receivables';
-import Finance from './finance/Finance';
-import Dashboard from './dashboard/Dashboard';
-import Versements from './versements/Versements';
-import OfferForm from './documents/OfferForm';
+const POS=lazy(()=>import('./pos/POS'));
+const Documents=lazy(()=>import('./documents/Documents'));
+const Branding=lazy(()=>import('./documents/Branding'));
+const Receivables=lazy(()=>import('./receivables/Receivables'));
+const Finance=lazy(()=>import('./finance/Finance'));
+const Dashboard=lazy(()=>import('./dashboard/Dashboard'));
+const Versements=lazy(()=>import('./versements/Versements'));
+const OfferForm=lazy(()=>import('./documents/OfferForm'));
 import type {Doc} from './documents/types';
 import { ShopPanel } from './Admin';
+const Backups=lazy(()=>import('./backups/Backups'));
 
 function initialTheme():Theme{let saved:string|null=null;try{saved=localStorage.getItem('quincapro-theme');}catch{}return resolveTheme(saved,window.matchMedia('(prefers-color-scheme: dark)').matches);}
 type Screen='home'|'shop'|'products'|'stock'|'pos'|'documents'|'receivables'|'sales'|'purchases'|'finance'|'versements';
-export default function App(){
+export default function App(){return <Suspense fallback={<main className="login-page"><section className="login-card"><p role="status">Chargement…</p></section></main>}><Application/></Suspense>}
+function Application(){
   const [theme,setTheme]=useState<Theme>(initialTheme),[session,setSession]=useState<Session|null>(null),[error,setError]=useState(''),[retry,setRetry]=useState(0),[screen,setScreen]=useState<Screen>(()=>window.location.hash==='#pos'?'pos':'home'),[collapsed,setCollapsed]=useState(false),[busy,setBusy]=useState(false);
   const [mobileMenu,setMobileMenu]=useState(false);
   const [stockNotices,setStockNotices]=useState(false);
@@ -54,6 +56,6 @@ export default function App(){
       {screen==='documents'&&<Documents initialDoc={issuedDoc} onNew={kind=>{setIssuedDoc(null);setOffer(kind);}}/>}
       {screen==='versements'&&<Versements ownerId={session.user.id}/>}
       {screen==='finance'&&<Finance ownerId={session.user.id}/>}
-      {screen==='shop'&&<div className="products-page"><ShopPanel shop={session.shop} onSaved={shop=>setSession(s=>s?{...s,shop}:s)}/><Branding/></div>}
+      {screen==='shop'&&<div className="products-page"><ShopPanel shop={session.shop} onSaved={shop=>setSession(s=>s?{...s,shop}:s)}/><Branding/><Backups/></div>}
       <footer>QuincaPro · BG DIGIT · Développement</footer></main></div></div>
 }

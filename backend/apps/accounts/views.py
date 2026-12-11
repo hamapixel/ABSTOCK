@@ -84,6 +84,8 @@ def login_view(request):
 @never_cache
 @require_http_methods(["POST"])
 def logout_view(request):
+    if request.user.is_authenticated:
+        SecurityEvent.objects.create(actor=request.user, action="logout")
     logout(request)
     return JsonResponse({"ok": True})
 
