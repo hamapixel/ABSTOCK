@@ -1,3 +1,8 @@
+from datetime import timedelta
+from django.utils import timezone
+from django.utils.dateparse import parse_date
+from django.http import HttpResponse
+from rest_framework.exceptions import ValidationError
 from django.db import IntegrityError
 from django.db.models import Sum,F,Q,Value,DecimalField
 from django.db.models.functions import Coalesce
@@ -92,3 +97,47 @@ def summary(request):
     value=Coalesce(F("valuation__value"),Round(ExpressionWrapper(F("quantity")*opening_cost,output_field=money)),output_field=money)
     total=qs.aggregate(total=Sum(value))["total"] or 0
     return Response({"products":qs.count(),"out":qs.filter(quantity=0).count(),"low":qs.filter(quantity__gt=0,quantity__lte=F("threshold")).count(),"value":str(fcfa(__import__("decimal").Decimal(total)))})
+
+def purchases_query(request):
+    qs=movement_query(request).filter(kind="IN",reason="ACHAT")
+    today=timezone.localdate()
+    period=request.query_params.get("period","")
+    start=end=None
+    if period=="today": start=end=today
+    elif period=="week": start=today-timedelta(days=today.weekday());end=today
+    elif period=="month": start=today.replace(day=1);end=today
+    elif period=="custom":
+        try: start=parse_date(request.query_params.get("start",""));end=parse_date(request.query_params.get("end",""))
+        except ValueError: raise ValidationError("Dates invalides.")
+        if not start or not end or start>end: raise ValidationError("Période invalide.")
+    elif period: raise ValidationError("Période inconnue.")
+    if start: qs=qs.filter(created_at__date__gte=start,created_at__date__lte=end)
+    mode=request.query_params.get("mode","")
+    if mode=="credit": qs=qs.filter(paid=0,total__gt=0)
+    elif mode in ("ESPECES","MOBILE","VIREMENT","CHEQUE"): qs=qs.filter(payment_mode=mode)
+    elif mode: raise ValidationError("Mode de paiement inconnu.")
+    return qs
+
+@api_view(["GET"])
+@permission_classes([OwnerOnly])
+def purchases(request):
+    qs=purchases_query(request)
+    totals=qs.aggregate(total=Sum("total"),paid=Sum("paid"))
+    result=paginate(request,qs,MovementSummarySerializer)
+    total=totals["total"] or 0;paid=totals["paid"] or 0
+    result.data["totals"]={"total":str(total),"paid":str(paid),"remaining":str(total-paid)}
+    return result
+
+@api_view(["GET"])
+@permission_classes([OwnerOnly])
+def purchase_pdf(request,pk):
+    obj=Movement.objects.select_related("actor","supplier").prefetch_related("lines").filter(pk=pk,kind="IN",reason="ACHAT").first()
+    if not obj: return Response(status=404)
+    paper=request.query_params.get("paper","A4");orientation=request.query_params.get("orientation","portrait")
+    if paper not in ("A4","A5") or orientation not in ("portrait","landscape"): raise ValidationError("Format PDF invalide.")
+    from .purchase_pdf import render
+    response=HttpResponse(render(obj,paper,orientation),content_type="application/pdf")
+    disposition="attachment" if request.query_params.get("download")=="1" else "inline"
+    response["Content-Disposition"]=f'{disposition}; filename="{obj.reference}.pdf"'
+    response["Cache-Control"]="private, no-store"
+    return response

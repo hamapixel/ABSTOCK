@@ -135,3 +135,30 @@ class InventoryTests(TestCase):
         self.assertEqual(list(wb["Mouvements"].values)[1][0],r.data["reference"])
         self.assertEqual(list(wb["Articles"].values)[1][1],"Vis")
         wb.close()
+
+    def test_purchase_list_filters_and_totals(self):
+        from django.utils import timezone
+        from datetime import timedelta
+        supplier=Supplier.objects.create(name="Grossiste")
+        a=self.post(self.payload(supplier=supplier.pk,paid="5000",payment_mode="MOBILE"))
+        self.assertEqual(a.status_code,201,a.data)
+        b=self.post(self.payload(paid="20000",payment_mode="ESPECES"))
+        self.assertEqual(b.status_code,201,b.data)
+        Movement.objects.filter(pk=b.data["id"]).update(created_at=timezone.now()-timedelta(days=40))
+        self.assertEqual(self.post(self.payload("OUT",[{"product":self.product.pk,"quantity":"1"}])).status_code,201)
+        url="/api/v1/stock/purchases/"
+        r=self.client.get(url);self.assertEqual(r.status_code,200,r.data);self.assertEqual(r.data["count"],2)
+        self.assertEqual(r.data["totals"],{"total":"40000","paid":"25000","remaining":"15000"})
+        r=self.client.get(url,{"period":"today","mode":"MOBILE","supplier":supplier.pk,"q":"Vis"});self.assertEqual(r.data["count"],1)
+        self.assertEqual(r.data["totals"]["remaining"],"15000")
+        self.assertEqual(self.client.get(url,{"period":"custom","start":"2026-12-10","end":"2026-12-01"}).status_code,400)
+    def test_purchase_pdf_formats_and_access(self):
+        r=self.post(self.payload(paid="20000",payment_mode="ESPECES"));self.assertEqual(r.status_code,201,r.data)
+        url=f"/api/v1/stock/purchases/{r.data['id']}/pdf/"
+        for paper in ("A4","A5"):
+            for orientation in ("portrait","landscape"):
+                pdf=self.client.get(url,{"paper":paper,"orientation":orientation,"download":"1"})
+                self.assertEqual(pdf.status_code,200);self.assertTrue(pdf.content.startswith(b"%PDF"))
+                self.assertIn("attachment",pdf["Content-Disposition"])
+        self.assertEqual(self.client.get(url,{"paper":"A3"}).status_code,400)
+        self.client.logout();self.assertIn(self.client.get(url).status_code,[401,403])
