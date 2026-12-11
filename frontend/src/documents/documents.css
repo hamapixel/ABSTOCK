@@ -20,3 +20,5 @@
 .internal-pdf-pages img{display:block;max-width:100%;height:auto;background:white;box-shadow:0 2px 10px #0002}
 .internal-print-frame{position:fixed;left:-10000px;top:0;width:1px;height:1px;border:0;pointer-events:none}
 @media(max-width:700px){.print-dialog{width:calc(100% - 12px);max-height:calc(100dvh - 12px)}.internal-pdf-pages{padding:5px;max-height:58dvh}}
+
+.print-dialog select{width:100%;min-width:0;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:10px;min-height:44px;font:inherit}.print-dialog .swal2-container{position:absolute;inset:0}.print-dialog .document-toolbar a{align-self:end}

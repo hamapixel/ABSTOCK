@@ -85,3 +85,17 @@ class ReceivablesTests(TestCase):
         self.p.refresh_from_db();self.assertEqual(self.p.quantity,80)
         self.assertEqual(self.detail(s)["current"]["cost"],"2000")
         self.assertEqual(Movement.objects.count(),1)
+
+    def test_sales_pagination_keeps_stable_order(self):
+        ids=[]
+        for i in range(26):
+            r=self.client.post("/api/v1/sales/",{"request_id":str(uuid4()),"customer_name":"Pagination","paid":"150","tendered":"150","payment_mode":"ESPECES","lines":[{"product":self.p.pk,"quantity":"1","unit_price":"150","discount":"0"}]},format="json")
+            self.assertEqual(r.status_code,201,r.data);ids.append(r.data["id"])
+        url="/api/v1/receivables/sales/"
+        first=self.client.get(url,{"page":1,"q":"Pagination"})
+        second=self.client.get(url,{"page":2,"q":"Pagination"})
+        self.assertEqual(first.status_code,200,first.data);self.assertEqual(second.status_code,200,second.data)
+        self.assertEqual(first.data["count"],26)
+        self.assertEqual(len(first.data["results"]),25);self.assertEqual(len(second.data["results"]),1)
+        self.assertEqual([s["id"] for s in first.data["results"]+second.data["results"]],list(reversed(ids)))
+        self.assertIsNotNone(first.data["next"]);self.assertIsNone(second.data["next"])
