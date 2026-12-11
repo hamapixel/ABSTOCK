@@ -1,6 +1,7 @@
 from django.db import transaction,IntegrityError
 from django.db.models import Q
 from django.http import HttpResponse
+from django.views.decorators.http import require_safe
 from rest_framework.decorators import api_view,permission_classes
 from rest_framework.response import Response
 from rest_framework.pagination import PageNumberPagination
@@ -8,7 +9,7 @@ from rest_framework import serializers
 from apps.products.views import OwnerOnly
 from apps.products.photos import prepare_photo
 from apps.accounts.models import Profile, SecurityEvent
-from .models import Document
+from .models import Document,Branding
 from .serializers import OfferInput,DocumentDetail,DocumentSummary
 from .services import branding,issue_offer
 
@@ -17,6 +18,17 @@ def image_response(content):
     r=HttpResponse(bytes(content),content_type="image/jpeg")
     r["Cache-Control"]="private, no-store";r["X-Content-Type-Options"]="nosniff"
     return r
+
+# The company logo is intentionally public on the sign-in screen.
+# Read only, no creation on anonymous requests, no header or other business data.
+@require_safe
+def login_logo(request):
+    content=Branding.objects.filter(pk=1).values_list("logo",flat=True).first()
+    if not content:
+        response=HttpResponse(status=404)
+        response["Cache-Control"]="no-store"
+        return response
+    return image_response(content)
 
 @api_view(["GET","PATCH"])
 @permission_classes([OwnerOnly])

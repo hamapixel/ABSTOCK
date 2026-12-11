@@ -1,6 +1,7 @@
 from django.urls import path
 from . import views
 urlpatterns=[
+    path("auth/logo/",views.login_logo),
     path("documents/settings/",views.settings),
     path("documents/settings/<str:field>/",views.branding_image),
     path("documents/",views.documents),

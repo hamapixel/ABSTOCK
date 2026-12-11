@@ -107,3 +107,30 @@ class DocumentsTests(TestCase):
                     for col in (2,3,4):
                         self.assertEqual(table[0][col].style.alignment,TA_RIGHT)
                         self.assertEqual(table[1][col].style.alignment,TA_RIGHT)
+
+    def test_login_logo_public_read_only_and_private_branding(self):
+        from .models import Branding
+        from django.test import Client
+        public=Client()
+        url="/api/v1/auth/logo/"
+        self.assertEqual(public.get(url).status_code,404)
+        self.assertFalse(Branding.objects.exists())
+        for field in ("logo","header"):
+            buf=BytesIO();Image.new("RGB",(100,30),"blue" if field=="logo" else "red").save(buf,format="PNG")
+            response=self.client.post(f"/api/v1/documents/settings/{field}/",{"file":SimpleUploadedFile("image.png",buf.getvalue())},format="multipart")
+            self.assertEqual(response.status_code,200,response.data)
+        logo=bytes(Branding.objects.get(pk=1).logo)
+        result=public.get(url)
+        self.assertEqual(result.status_code,200)
+        self.assertEqual(result.content,logo)
+        self.assertEqual(result["Content-Type"],"image/jpeg")
+        self.assertEqual(result["X-Content-Type-Options"],"nosniff")
+        self.assertIn("no-store",result["Cache-Control"])
+        self.assertEqual(public.head(url).status_code,200)
+        self.assertEqual(public.post(url).status_code,405)
+        self.assertEqual(public.delete(url).status_code,405)
+        for path in ("documents/settings/","documents/settings/logo/","documents/settings/header/","documents/"):
+            self.assertIn(public.get("/api/v1/"+path).status_code,[401,403])
+        self.assertEqual(bytes(Branding.objects.get(pk=1).logo),logo)
+        self.client.delete("/api/v1/documents/settings/logo/")
+        self.assertEqual(public.get(url).status_code,404)
