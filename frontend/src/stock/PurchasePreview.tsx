@@ -1,10 +1,10 @@
-import {useEffect,useState} from 'react';
-import {Download,ExternalLink,Truck} from 'lucide-react';
+import {useState} from 'react';
+import {Download,Truck} from 'lucide-react';
 import {money} from '../products/types';
 import type {Movement} from './types';
+import InternalPdf from '../documents/InternalPdf';
 export default function PurchasePreview({movement,onBack}:{movement:Movement;onBack:()=>void}){
- const [paper,setPaper]=useState('A4'),[orientation,setOrientation]=useState('portrait'),[blob,setBlob]=useState(''),[error,setError]=useState('');
+ const [paper,setPaper]=useState('A4'),[orientation,setOrientation]=useState('portrait');
  const url='/api/v1/stock/purchases/'+movement.id+'/pdf/?'+new URLSearchParams({paper,orientation});
- useEffect(()=>{const c=new AbortController();let object='';setBlob('');setError('');fetch(url,{credentials:'same-origin',cache:'no-store',signal:c.signal}).then(async r=>{if(!r.ok||!r.headers.get('content-type')?.includes('application/pdf'))throw Error('PDF indisponible.');const data=await r.blob();if(c.signal.aborted)return;object=URL.createObjectURL(data);setBlob(object);}).catch(e=>{if(!c.signal.aborted)setError(e.message);});return()=>{c.abort();if(object)URL.revokeObjectURL(object);};},[url]);
- return <section className="card document-preview"><div className="section-top"><div><h2><Truck size={20}/> Bon d’approvisionnement</h2><p className="muted">{movement.reference} · {money(movement.total)}</p></div><button className="secondary" onClick={onBack}>Retour</button></div><div className="document-toolbar form-stack"><label>Format<select value={paper} onChange={e=>setPaper(e.target.value)}><option>A4</option><option>A5</option></select></label><label>Orientation<select value={orientation} onChange={e=>setOrientation(e.target.value)}><option value="portrait">Portrait</option><option value="landscape">Paysage</option></select></label><a className="secondary" href={url} target="_blank" rel="noopener noreferrer"><ExternalLink size={17}/> Ouvrir / Imprimer</a><a className="primary" href={url+'&download=1'}><Download size={17}/> PDF</a></div>{error&&<p className="form-error" role="alert">{error}</p>}{blob?<iframe className="document-frame" title="Aperçu du bon d’approvisionnement" src={blob}/>:!error&&<p className="muted">Préparation du document…</p>}</section>
+ return <section className="card document-preview"><div className="section-top"><div><h2><Truck size={20}/> Bon d’approvisionnement</h2><p className="muted">{movement.reference} · {money(movement.total)}</p></div><button className="secondary" onClick={onBack}>Retour</button></div><div className="document-toolbar form-stack"><label>Format<select value={paper} onChange={e=>setPaper(e.target.value)}><option>A4</option><option>A5</option></select></label><label>Orientation<select value={orientation} onChange={e=>setOrientation(e.target.value)}><option value="portrait">Portrait</option><option value="landscape">Paysage</option></select></label><a className="secondary" href={url+'&download=1'}><Download size={17}/> PDF</a></div><InternalPdf url={url} title={movement.reference}/></section>
 }
