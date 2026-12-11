@@ -4,18 +4,36 @@ from django.utils import timezone
 from reportlab.lib.pagesizes import A4,A5,landscape
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib import colors
-from reportlab.platypus import SimpleDocTemplate,Paragraph,Table,TableStyle,Spacer
+from reportlab.platypus import SimpleDocTemplate,Paragraph,Table,TableStyle,Spacer,Image
+from reportlab.lib.enums import TA_RIGHT
+from reportlab.lib.styles import ParagraphStyle
+from apps.documents.models import Branding
 from apps.accounts.services import get_shop
 
 def money(v): return f"{v:,.0f}".replace(","," ")+" FCFA"
-def document(title,rows,notes,paper="A4",orientation="portrait"):
+def document(title,rows,notes,paper="A4",orientation="portrait",receipt_style=False):
     out=BytesIO();size=A4 if paper=="A4" else A5
     if orientation=="landscape": size=landscape(size)
     styles=getSampleStyleSheet();shop=get_shop()
     def p(s,style="Normal"): return Paragraph(escape(str(s)),styles[style])
-    story=[p(shop.name,"Title"),p(shop.address),p(shop.phone),Spacer(1,10),p(title,"Heading1")]
     width=size[0]-84
-    table=Table([[p(k),p(v)] for k,v in rows],colWidths=[width*.58,width*.42],hAlign="LEFT")
+    story=[p(shop.name,"Title"),p(shop.address),p(shop.phone),Spacer(1,10),p(title,"Heading1")]
+    if receipt_style:
+        normal=styles["Normal"];normal.fontSize=12 if paper=="A4" else 11;normal.leading=normal.fontSize+3;normal.textColor=colors.HexColor("#182337")
+        styles["Heading1"].fontSize=16;styles["Heading1"].leading=19
+        styles.add(ParagraphStyle("ReceiptName",parent=normal,fontName="Helvetica-Bold",fontSize=15,leading=18))
+        styles.add(ParagraphStyle("ReceiptValue",parent=normal,fontName="Helvetica-Bold",alignment=TA_RIGHT))
+        info=[p(shop.name,"ReceiptName")]+[p(v) for v in (shop.address,shop.phone) if v]
+        logo=Branding.objects.filter(pk=1).values_list("logo",flat=True).first()
+        story=[]
+        if logo:
+            im=Image(BytesIO(bytes(logo)));factor=min(55/im.imageWidth,45/im.imageHeight);im.drawWidth=im.imageWidth*factor;im.drawHeight=im.imageHeight*factor
+            header=Table([[im,info]],colWidths=[65,width-65],hAlign="LEFT")
+            header.setStyle(TableStyle([("VALIGN",(0,0),(-1,-1),"MIDDLE"),("LEFTPADDING",(0,0),(-1,-1),0),("TOPPADDING",(0,0),(-1,-1),0),("BOTTOMPADDING",(0,0),(-1,-1),0)]))
+            story.append(header)
+        else: story.extend(info)
+        story.extend([Spacer(1,8),p(title,"Heading1")])
+    table=Table([[p(k),p(v,"ReceiptValue" if receipt_style and k=="Montant" else "Normal")] for k,v in rows],colWidths=[width*(.37 if receipt_style else .58),width*(.63 if receipt_style else .42)],hAlign="LEFT")
     table.setStyle(TableStyle([("VALIGN",(0,0),(-1,-1),"TOP"),("ROWBACKGROUNDS",(0,0),(-1,-1),[colors.HexColor("#f1f5f9"),colors.white]),("BOTTOMPADDING",(0,0),(-1,-1),5),("TOPPADDING",(0,0),(-1,-1),5)]))
     story.extend([table,Spacer(1,10),*[p(n) for n in notes]])
     SimpleDocTemplate(out,pagesize=size,leftMargin=36,rightMargin=36,topMargin=30,bottomMargin=30,title=title).build(story)

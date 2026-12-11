@@ -23,14 +23,14 @@ def render(doc,paper="A4",orientation="portrait",printed_by=""):
     margin=(7 if small else 10)*mm
     pdf=SimpleDocTemplate(out,pagesize=page,rightMargin=margin,leftMargin=margin,topMargin=margin,bottomMargin=12*mm,title=doc.reference,author=doc.snapshot["shop"]["name"])
     width=page[0]-2*margin-12
-    fs=8 if small else 9
+    fs=10 if small else 11
     normal=ParagraphStyle("normal",fontName="Helvetica",fontSize=fs,leading=fs+2,textColor=colors.HexColor("#182337"),splitLongWords=True)
     bold=ParagraphStyle("bold",parent=normal,fontName="Helvetica-Bold")
     right=ParagraphStyle("right",parent=normal,alignment=TA_RIGHT)
     right_bold=ParagraphStyle("right_bold",parent=bold,alignment=TA_RIGHT)
-    title=ParagraphStyle("title",parent=bold,fontSize=12 if small else 17,leading=14 if small else 19,spaceAfter=2)
+    title=ParagraphStyle("title",parent=bold,fontSize=14 if small else 18,leading=16 if small else 21,spaceAfter=2)
     doc_title=ParagraphStyle("doc_title",parent=title,alignment=TA_RIGHT)
-    sub=ParagraphStyle("sub",parent=normal,textColor=colors.HexColor("#475569"))
+    sub=ParagraphStyle("sub",parent=normal,textColor=colors.HexColor("#263343"))
     white=ParagraphStyle("white",parent=bold,textColor=colors.white)
     white_right=ParagraphStyle("white_right",parent=white,alignment=TA_RIGHT)
     total_bold=ParagraphStyle("total_bold",parent=right_bold,fontSize=fs+1,leading=fs+3)
@@ -74,7 +74,7 @@ def render(doc,paper="A4",orientation="portrait",printed_by=""):
     for line in s["rows"]:
         rows.append([p(line["name"]),p(quantity(line["quantity"])+" "+line["unit"]),p(money(line["price"]),right),p(money(line["discount"]),right),p(money(line["total"]),right_bold)])
     table=Table(rows,colWidths=[width*x for x in (.35,.18,.15,.13,.19)],repeatRows=1,hAlign="LEFT")
-    pad=2.2 if small else 3.5
+    pad=1.7 if small else 3
     table.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.HexColor("#203653")),("ROWBACKGROUNDS",(0,1),(-1,-1),[colors.white,colors.HexColor("#f1f5f9")]),("VALIGN",(0,0),(-1,-1),"TOP"),("LEFTPADDING",(0,0),(-1,-1),3),("RIGHTPADDING",(0,0),(-1,-1),3),("TOPPADDING",(0,0),(-1,-1),pad),("BOTTOMPADDING",(0,0),(-1,-1),pad),("LINEBELOW",(0,1),(-1,-1),.25,colors.HexColor("#dbe2ea"))]))
     story.extend([table,Spacer(1,2.5*mm)])
     # One compact summary; all amounts remain exact and wrap rather than clip.
@@ -95,7 +95,7 @@ def render(doc,paper="A4",orientation="portrait",printed_by=""):
     if printed_by:
         story.extend([Spacer(1,2*mm),p("Édité par : "+printed_by+" · "+timezone.localtime().strftime("%d/%m/%Y %H:%M"),sub)])
     def page_footer(canvas,d):
-        canvas.saveState();canvas.setFont("Helvetica",7 if small else 8);canvas.setFillColor(colors.HexColor("#475569"))
+        canvas.saveState();canvas.setFont("Helvetica",9 if small else 10);canvas.setFillColor(colors.HexColor("#263343"))
         canvas.drawString(margin,6*mm,doc.reference);canvas.drawRightString(page[0]-margin,6*mm,f"Page {d.page}")
         canvas.restoreState()
     pdf.build(story,onFirstPage=page_footer,onLaterPages=page_footer)

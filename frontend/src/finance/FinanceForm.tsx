@@ -1,3 +1,4 @@
+import {showSuccess} from '../components/feedback';
 import {useRef,useState,type FormEvent} from 'react';
 import {Save,RefreshCw} from 'lucide-react';
 import Swal from 'sweetalert2';
@@ -11,7 +12,7 @@ export default function FinanceForm({ownerId,action,pending:initial,onDone,onBac
  const value=action.kind==='SUPPLIER'?paymentAmount(action.debt.remaining,choice,amount):action.kind==='REVERSAL'?action.entry.amount:amount;
  async function transmit(payload:Payload){
   const controller=new AbortController(),timer=window.setTimeout(()=>controller.abort(),30000);
-  try{const result=await request<Entry>('finance/entries/','POST',payload,controller.signal);if(!result?.id)throw Error('Réponse incomplète.');localStorage.removeItem(key);setPending(null);onDone();}
+  try{const result=await request<Entry>('finance/entries/','POST',payload,controller.signal);if(!result?.id)throw Error('Réponse incomplète.');localStorage.removeItem(key);setPending(null);onDone();showSuccess(payload.kind==='SUPPLIER'?'Règlement enregistré':payload.kind==='REVERSAL'?'Dépense annulée':'Dépense enregistrée',formatMoney(result.amount));}
   catch(e){if(e instanceof ProductError&&e.status===400&&(e.details as {rejected?:boolean})?.rejected){try{localStorage.removeItem(key);setPending(null);setError(errorText(e));}catch{setError('Rejet confirmé, mais stockage local indisponible.');}}else setError('Résultat non confirmé. Ne répétez pas le règlement physique. Reprenez la même opération. '+errorText(e));}
   finally{clearTimeout(timer);}
  }

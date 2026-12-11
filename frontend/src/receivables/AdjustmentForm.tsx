@@ -1,3 +1,4 @@
+import {showSuccess} from '../components/feedback';
 import {useState,useRef,type FormEvent} from 'react';
 import {CheckCircle,RefreshCw} from 'lucide-react';
 import Swal from 'sweetalert2';
@@ -17,7 +18,7 @@ export default function AdjustmentForm({sale,kind,ownerId,onDone,onBack}:{sale:D
  async function transmit(payload:Payload){
   if(lock.current)return;lock.current=true;setBusy(true);setError('');
   const c=new AbortController();const timer=window.setTimeout(()=>c.abort(),30000);
-  try{const result=await request<Operation>('receivables/sales/'+sale.id+'/adjust/','POST',payload,c.signal);if(!result?.id)throw Error('Réponse incomplète.');sessionStorage.removeItem(key);setPending(null);onDone();}
+  try{const result=await request<Operation>('receivables/sales/'+sale.id+'/adjust/','POST',payload,c.signal);if(!result?.id)throw Error('Réponse incomplète.');sessionStorage.removeItem(key);setPending(null);onDone();showSuccess('Opération enregistrée',labels[payload.kind]);}
   catch(e){if(e instanceof ProductError&&e.status===400&&(e.details as {rejected?:boolean})?.rejected===true){try{sessionStorage.removeItem(key);setPending(null);setError(errorText(e));}catch{setError('Rejet confirmé, mais sauvegarde locale indisponible.');}}else setError('Résultat non confirmé. Ne répétez pas le paiement physique. Reprenez la même opération : '+errorText(e));}finally{window.clearTimeout(timer);lock.current=false;setBusy(false);}
  }
  async function submit(e:FormEvent){e.preventDefault();if(busy||pending||initial.error||!reason.trim())return;setBusy(true);setError('');

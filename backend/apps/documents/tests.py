@@ -155,6 +155,8 @@ class DocumentsTests(TestCase):
             self.assertEqual(len(re.findall(rb"/Type\s*/Page\b",pdf)),1)
             table=next(c.args[0] for c in factory.call_args_list if c.kwargs.get("repeatRows")==1)
             self.assertEqual(len(table),16)
+            self.assertGreaterEqual(table[1][0].style.fontSize,10)
+            self.assertGreaterEqual(table[1][4].style.fontSize,10)
         doc.refresh_from_db();self.assertEqual(doc.snapshot,original)
     def test_long_multiline_document_preserves_all_rows(self):
         import re

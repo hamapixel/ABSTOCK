@@ -1,3 +1,4 @@
+import {showSuccess} from '../components/feedback';
 import { useState,type FormEvent } from 'react';
 import { Plus, Trash2, Copy, Save, ChevronDown, PackagePlus } from 'lucide-react';
 import { blank,blankPackage,duplicate,editPayload,type Draft,type Unit,type Product } from './types';
@@ -14,7 +15,7 @@ export default function ProductForm({units,mode,initial,product,onDone,onCancel}
  try{if(mode==='edit'&&product)await request('products/'+product.id+'/','PATCH',editPayload(rows[0]));
  else if(mode==='single'&&rows.length===1)await request('products/','POST',rows[0]);
  else await request('products/batch/','POST',{rows});
- onDone();}catch(e){setError(errorText(e));if(e instanceof ProductError && multi&&e.details&&typeof e.details==='object')setRowErrors(e.details as Record<string,unknown>);}finally{setBusy(false);}}
+ onDone();showSuccess('Produit(s) enregistré(s)');}catch(e){setError(errorText(e));if(e instanceof ProductError && multi&&e.details&&typeof e.details==='object')setRowErrors(e.details as Record<string,unknown>);}finally{setBusy(false);}}
  return <form className="form-stack product-form" onSubmit={save}>
  <div className="section-top product-form-heading"><div><h2><PackagePlus size={20}/> {mode==='edit'?'Modifier le produit':rows.length>1?'Ajouter plusieurs produits':'Nouveau produit'}</h2>{multi&&<small className="muted">{rows.length} produit(s) à enregistrer</small>}</div><button type="button" className="secondary" disabled={busy} onClick={onCancel}>Retour</button></div>
  {rows.map((row,i)=><section key={i} className="product-entry">

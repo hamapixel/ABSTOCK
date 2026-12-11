@@ -113,11 +113,12 @@ def receipt(request,pk):
     if not v: return Response(status=404)
     paper=request.query_params.get("paper","A5");orientation=request.query_params.get("orientation","portrait")
     if paper not in ("A4","A5") or orientation not in ("portrait","landscape"): raise ValidationError("Format invalide.")
-    rows=[("Référence",v.reference),("Client",v.client_name),("Téléphone",v.client_phone),("Date",timezone.localtime(v.created_at).strftime("%d/%m/%Y %H:%M")),("Montant",money(v.amount)),("Mode",v.payment_mode),("Observation",v.note),("Utilisateur",v.actor.username)]
+    rows=[("Référence",v.reference),("Client",v.client_name),("Téléphone",v.client_phone),("Date",timezone.localtime(v.created_at).strftime("%d/%m/%Y %H:%M")),("Montant",money(v.amount)),("Mode",{"ESPECES":"Espèces","MOBILE":"Mobile Money","VIREMENT":"Virement","CHEQUE":"Chèque"}.get(v.payment_mode,v.payment_mode)),("Observation",v.note),("Utilisateur",v.actor.username)]
     if v.original_id: rows.append(("Versement annulé",v.original.reference))
     elif hasattr(v,"cancellation"): rows.append(("Statut","ANNULÉ — "+v.cancellation.reference))
+    rows=[(k,value) for k,value in rows if value or k not in ("Téléphone","Observation")]
     title="Annulation de versement" if v.original_id else "Reçu de versement"
-    response=HttpResponse(document(title,rows,["Encaissement hors vente détaillée. Ne constitue pas une facture ni un règlement de dette."],paper,orientation),content_type="application/pdf")
+    response=HttpResponse(document(title,rows,["Encaissement hors vente détaillée. Ne constitue pas une facture ni un règlement de dette."],paper,orientation,receipt_style=True),content_type="application/pdf")
     response["Content-Disposition"]=('attachment' if request.query_params.get("download")=="1" else 'inline')+f'; filename="{v.reference}.pdf"'
     response["Cache-Control"]="private, no-store"
     return response
