@@ -21,7 +21,11 @@ def paginate(request,qs,serializer):
     return pager.get_paginated_response(serializer(page,many=True).data)
 
 def supplier_query():
-    return Supplier.objects.annotate(debt=Coalesce(Sum(F("movement__total")-F("movement__paid"),filter=Q(movement__kind="IN",movement__reason="ACHAT")),Value(0),output_field=DecimalField(max_digits=24,decimal_places=0)))
+    from apps.finance.models import Entry
+    from apps.finance.services import money
+    from django.db.models import OuterRef,Subquery
+    sub=Entry.objects.filter(kind="SUPPLIER",purchase__supplier_id=OuterRef("pk")).order_by().values("purchase__supplier_id").annotate(v=Sum("amount")).values("v")
+    return Supplier.objects.annotate(initial_debt=Coalesce(Sum(F("movement__total")-F("movement__paid"),filter=Q(movement__kind="IN",movement__reason="ACHAT")),Value(0),output_field=money),settled=Coalesce(Subquery(sub,output_field=money),Value(0,output_field=money))).annotate(debt=F("initial_debt")-F("settled"))
 
 @api_view(["GET","POST"])
 @permission_classes([OwnerOnly])
@@ -61,7 +65,8 @@ def movements(request):
     return paginate(request,movement_query(request),MovementSummarySerializer)
 
 def movement_query(request):
-    qs=Movement.objects.select_related("supplier","actor")
+    from apps.finance.services import annotate_purchases
+    qs=annotate_purchases(Movement.objects.select_related("supplier","actor"))
     kind=request.query_params.get("kind")
     if kind in Movement.Kind.values: qs=qs.filter(kind=kind)
     q=request.query_params.get("q","")[:180]
@@ -73,7 +78,8 @@ def movement_query(request):
 @api_view(["GET"])
 @permission_classes([OwnerOnly])
 def movement_detail(request,pk):
-    obj=Movement.objects.select_related("actor","supplier").prefetch_related("lines").filter(pk=pk).first()
+    from apps.finance.services import annotate_purchases
+    obj=annotate_purchases(Movement.objects.select_related("actor","supplier")).prefetch_related("lines").filter(pk=pk).first()
     return Response(MovementSerializer(obj).data) if obj else Response({"error":"Mouvement introuvable."},status=404)
 
 @api_view(["GET"])
@@ -122,7 +128,7 @@ def purchases_query(request):
 @permission_classes([OwnerOnly])
 def purchases(request):
     qs=purchases_query(request)
-    totals=qs.aggregate(total=Sum("total"),paid=Sum("paid"))
+    totals=qs.aggregate(total=Sum("total"),paid=Sum("net_paid"))
     result=paginate(request,qs,MovementSummarySerializer)
     total=totals["total"] or 0;paid=totals["paid"] or 0
     result.data["totals"]={"total":str(total),"paid":str(paid),"remaining":str(total-paid)}

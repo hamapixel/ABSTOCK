@@ -109,10 +109,10 @@ def count_preview(request):
 @permission_classes([OwnerOnly])
 def export_movements(request):
     wb=Workbook(write_only=True);ws=wb.create_sheet("Mouvements");details=wb.create_sheet("Articles")
-    append(ws,["Référence","Date","Type","Motif","Fournisseur","Utilisateur","Total FCFA","Payé FCFA","Reste achat FCFA","Observation"])
+    append(ws,["Référence","Date","Type","Motif","Fournisseur","Utilisateur","Total FCFA","Payé net FCFA","Reste achat FCFA","Observation"])
     append(details,["Mouvement","Produit","Unité","Conditionnement","Facteur","Quantité saisie","Variation base","Avant","Après","Coût unitaire base","Valeur FCFA"])
     for m in movement_query(request).prefetch_related("lines").iterator(chunk_size=200):
-        append(ws,[m.reference,timezone.localtime(m.created_at).strftime("%d/%m/%Y %H:%M:%S"),m.get_kind_display(),m.reason,m.supplier.name if m.supplier else "",m.actor.username,str(m.total),str(m.paid),str(m.total-m.paid if m.kind=="IN" and m.reason=="ACHAT" else 0),m.note])
+        append(ws,[m.reference,timezone.localtime(m.created_at).strftime("%d/%m/%Y %H:%M:%S"),m.get_kind_display(),m.reason,m.supplier.name if m.supplier else "",m.actor.username,str(m.total),str(m.net_paid),str(m.balance if m.kind=="IN" and m.reason=="ACHAT" else 0),m.note])
         for l in m.lines.all():
             append(details,[m.reference,l.product_name,l.unit_name,l.package_name,str(l.factor),str(l.quantity),str(l.delta),str(l.before),str(l.after),str(l.unit_cost),str(l.amount)])
     return download(wb,"mouvements-stock.xlsx")
