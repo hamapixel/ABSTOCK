@@ -100,7 +100,7 @@ def pdf(request,pk):
     paper=request.query_params.get("paper","A4");orientation=request.query_params.get("orientation","portrait")
     if paper not in ("A4","A5") or orientation not in ("portrait","landscape"): return Response({"error":"Format invalide."},status=400)
     from .pdf import render
-    result=HttpResponse(render(obj,paper,orientation),content_type="application/pdf")
+    result=HttpResponse(render(obj,paper,orientation,printed_by=request.user.get_full_name() or request.user.username),content_type="application/pdf")
     disposition="attachment" if request.query_params.get("download")=="1" else "inline"
     result["Content-Disposition"]=f'{disposition}; filename="{obj.reference}.pdf"'
     result["Cache-Control"]="private, no-store"

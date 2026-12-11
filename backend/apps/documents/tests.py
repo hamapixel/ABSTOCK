@@ -134,3 +134,35 @@ class DocumentsTests(TestCase):
         self.assertEqual(bytes(Branding.objects.get(pk=1).logo),logo)
         self.client.delete("/api/v1/documents/settings/logo/")
         self.assertEqual(public.get(url).status_code,404)
+
+    def test_compact_invoice_fifteen_lines_a5(self):
+        import re
+        from reportlab.platypus import Table
+        from unittest.mock import patch
+        from .pdf import render
+        for field in ("logo","header"):
+            buf=BytesIO();Image.new("RGB",(240,60),"blue").save(buf,format="PNG")
+            r=self.client.post(f"/api/v1/documents/settings/{field}/",{"file":SimpleUploadedFile("image.png",buf.getvalue())},format="multipart")
+            self.assertEqual(r.status_code,200,r.data)
+        body={"request_id":str(uuid4()),"paid":"100","tendered":"100","payment_mode":"ESPECES","customer_name":"Client","customer_phone":"76000000","lines":[self.line() for _ in range(15)]}
+        r=self.client.post("/api/v1/sales/",body,format="json")
+        self.assertEqual(r.status_code,201,r.data)
+        doc=Document.objects.get(sale_id=r.data["id"])
+        self.assertEqual(len(doc.snapshot["rows"]),15)
+        original=doc.snapshot.copy()
+        with patch("apps.documents.pdf.Table",wraps=Table) as factory:
+            pdf=render(doc,"A5","portrait",printed_by="admin")
+            self.assertEqual(len(re.findall(rb"/Type\s*/Page\b",pdf)),1)
+            table=next(c.args[0] for c in factory.call_args_list if c.kwargs.get("repeatRows")==1)
+            self.assertEqual(len(table),16)
+        doc.refresh_from_db();self.assertEqual(doc.snapshot,original)
+    def test_long_multiline_document_preserves_all_rows(self):
+        import re
+        from .pdf import render
+        body=self.offer("QUOTE",lines=[self.line() for _ in range(60)])
+        r=self.client.post("/api/v1/documents/",body,format="json")
+        self.assertEqual(r.status_code,201,r.data)
+        doc=Document.objects.get(pk=r.data["id"])
+        pdf=render(doc,"A5","portrait",printed_by="admin")
+        self.assertGreater(len(re.findall(rb"/Type\s*/Page\b",pdf)),1)
+        self.assertEqual(len(doc.snapshot["rows"]),60)
