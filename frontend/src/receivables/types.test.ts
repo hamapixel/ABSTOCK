@@ -1,0 +1,2 @@
+import {describe,it,expect} from 'vitest';import {paymentAmount,pendingKey} from './types';
+describe('debt payments',()=>{it('uses exact FCFA',()=>{expect(paymentAmount('101','half','')).toBe('50');expect(paymentAmount('101','all','')).toBe('101');expect(paymentAmount('101','other','60')).toBe('60');});it('separates pending payments by sale and owner',()=>{expect(pendingKey(1,2)).not.toBe(pendingKey(2,1));});});

@@ -8,3 +8,9 @@ describe('stock drafts',()=>{
  it('includes expected stock for counts',()=>{expect(inputLines([r],'COUNT')[0]).toEqual({product:1,packaging:null,quantity:'2',expected:'100'});});
  it('rounds half down in whole FCFA',()=>{expect(paidAmount(101,'half','')).toBe(50);expect(paidAmount(101,'credit','')).toBe(0);});
 });
+
+import {movementLabel,manualReasons} from './types';
+describe('stock labels',()=>{
+ it('distinguishes purchases, manual exits and automated sale movements',()=>{expect(movementLabel('IN','ACHAT')).toBe('Approvisionnement');expect(movementLabel('OUT','CASSE')).toBe('Sortie exceptionnelle');expect(movementLabel('OUT','VENTE')).toBe('Vente POS');expect(movementLabel('IN','RETOUR_VENTE')).toBe('Retour client');});
+ it('keeps automatic reasons out of manual forms',()=>{expect(manualReasons('IN').map(([k])=>k)).not.toContain('RETOUR_VENTE');expect(manualReasons('OUT').map(([k])=>k)).not.toContain('VENTE');});
+});

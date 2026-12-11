@@ -1,7 +1,7 @@
 import type {Product} from '../products/types';
 export type CartLine={key:number;product:Product;packaging:number|null;quantity:string;price:string;discount:string};
 export type SaleLine={id:number;product_name:string;unit_name:string;package_name:string;quantity:string;base_quantity:string;unit_price:string;gross:string;discount:string;total:string;cost:string};
-export type Sale={id:number;reference:string;customer_name:string;customer_phone:string;payment_mode:string;subtotal:string;discount:string;total:string;paid:string;tendered:string;remaining:string;change:string;cost:string;profit:string;actor_name:string;created_at:string;lines:SaleLine[]};
+export type Sale={net_total?:string;net_paid?:string;cancelled?:boolean;id:number;reference:string;customer_name:string;customer_phone:string;payment_mode:string;subtotal:string;discount:string;total:string;paid:string;tendered:string;remaining:string;change:string;cost:string;profit:string;actor_name:string;created_at:string;lines:SaleLine[]};
 export type Pay='all'|'half'|'other'|'credit';
 export function integer(v:string):bigint{if(!/^\d+$/.test(v))throw Error('Montant entier positif requis.');return BigInt(v);}
 export function thousandths(v:string):bigint{if(!/^\d+(\.\d{1,3})?$/.test(v))throw Error('Quantité invalide (3 décimales maximum).');const [a,b='']=v.split('.');return BigInt(a)*1000n+BigInt(b.padEnd(3,'0'));}

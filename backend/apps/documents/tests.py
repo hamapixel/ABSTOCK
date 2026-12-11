@@ -89,3 +89,21 @@ class DocumentsTests(TestCase):
         self.assertEqual(Sale.objects.count(),1);self.assertEqual(Movement.objects.count(),1)
         self.client.logout()
         self.assertIn(self.client.post(url,{"confirm":True},format="json").status_code,[401,403])
+
+    def test_pdf_numeric_headers_match_amount_alignment(self):
+        from unittest.mock import patch
+        from reportlab.lib.enums import TA_RIGHT
+        from reportlab.platypus import Table
+        from .pdf import render
+        r=self.client.post("/api/v1/documents/",self.offer("PROFORMA"),format="json")
+        self.assertEqual(r.status_code,201,r.data)
+        doc=Document.objects.get(pk=r.data["id"])
+        for paper in ("A4","A5"):
+            for orientation in ("portrait","landscape"):
+                with patch("apps.documents.pdf.Table",wraps=Table) as factory:
+                    pdf=render(doc,paper,orientation)
+                    self.assertTrue(pdf.startswith(b"%PDF"))
+                    table=next(c.args[0] for c in factory.call_args_list if c.kwargs.get("repeatRows")==1)
+                    for col in (2,3,4):
+                        self.assertEqual(table[0][col].style.alignment,TA_RIGHT)
+                        self.assertEqual(table[1][col].style.alignment,TA_RIGHT)

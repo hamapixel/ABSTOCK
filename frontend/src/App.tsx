@@ -1,41 +1,52 @@
 import { useEffect,useState } from 'react';
-import { Box, Package, Warehouse, ShoppingCart, FileText, House, Moon, Sun, ShieldCheck, Settings, LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { Box, Package, Warehouse, ShoppingCart, FileText, Wallet, House, Moon, Sun, ShieldCheck, Settings, LogOut, PanelLeftClose, PanelLeftOpen, Truck, ReceiptText, Menu, X } from 'lucide-react';
 import { resolveTheme,type Theme } from './theme';
 import { api,type Session } from './auth';
 import Login from './Login';
 import Products from './products/Products';
 import Stock from './stock/Stock';
+import MovementForm from './stock/MovementForm';
+import type {Movement} from './stock/types';
 import POS from './pos/POS';
 import Documents from './documents/Documents';
 import Branding from './documents/Branding';
+import Receivables from './receivables/Receivables';
 import OfferForm from './documents/OfferForm';
 import type {Doc} from './documents/types';
 import { ShopPanel } from './Admin';
 
 function initialTheme():Theme{let saved:string|null=null;try{saved=localStorage.getItem('quincapro-theme');}catch{}return resolveTheme(saved,window.matchMedia('(prefers-color-scheme: dark)').matches);}
-type Screen='home'|'shop'|'products'|'stock'|'pos'|'documents';
+type Screen='home'|'shop'|'products'|'stock'|'pos'|'documents'|'receivables'|'sales'|'purchases';
 export default function App(){
   const [theme,setTheme]=useState<Theme>(initialTheme),[session,setSession]=useState<Session|null>(null),[error,setError]=useState(''),[retry,setRetry]=useState(0),[screen,setScreen]=useState<Screen>(()=>window.location.hash==='#pos'?'pos':'home'),[collapsed,setCollapsed]=useState(false),[busy,setBusy]=useState(false);
+  const [mobileMenu,setMobileMenu]=useState(false);
+  const [receiving,setReceiving]=useState(false),[received,setReceived]=useState<Movement|null>(null);
   const [offer,setOffer]=useState<'QUOTE'|'PROFORMA'|null>(null),[issuedDoc,setIssuedDoc]=useState<Doc|null>(null);
   useEffect(()=>{document.documentElement.dataset.theme=theme;try{localStorage.setItem('quincapro-theme',theme);}catch{}},[theme]);
   useEffect(()=>{const controller=new AbortController();setError('');api<Session>('auth/session/','GET',undefined,controller.signal).then(s=>{if(!controller.signal.aborted)setSession(s);}).catch(()=>{if(!controller.signal.aborted)setError('Serveur indisponible.');});return()=>controller.abort();},[retry]);
   useEffect(()=>{if(session?.user){if(screen==='pos')window.history.replaceState(null,'','#pos');else if(window.location.hash==='#pos')window.history.replaceState(null,'','#accueil');}},[screen,session?.user]);
+  useEffect(()=>{if(!mobileMenu)return;const close=(e:KeyboardEvent)=>{if(e.key==='Escape')setMobileMenu(false);};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close);},[mobileMenu]);
+  function navigate(id:Screen){setMobileMenu(false);setIssuedDoc(null);setReceived(null);setReceiving(false);setOffer(null);setScreen(id);}
   function toggle(){setTheme(t=>t==='light'?'dark':'light');}
-  async function signOut(){if(busy)return;setBusy(true);setError('');try{await api('auth/logout/','POST');setSession(s=>s?{...s,user:null}:null);setScreen('home');}catch{setError('Déconnexion non confirmée. Réessayez.');}finally{setBusy(false);}}
+  async function signOut(){if(busy)return;setBusy(true);setError('');try{await api('auth/logout/','POST');setSession(s=>s?{...s,user:null}:null);navigate('home');}catch{setError('Déconnexion non confirmée. Réessayez.');}finally{setBusy(false);}}
   if(!session)return <main className="login-page"><section className="login-card"><h1>QuincaPro</h1><p role="status">{error||'Connexion au serveur…'}</p>{error&&<button className="primary" onClick={()=>setRetry(n=>n+1)}>Réessayer</button>}</section></main>;
   if(!session.user)return <Login shop={session.shop.name} theme={theme} toggle={toggle} onLogin={s=>{setSession(s);setScreen(window.location.hash==='#pos'?'pos':'home');}}/>;
   if(screen==='pos')return <POS key={session.user.id} ownerId={session.user.id} shop={session.shop} theme={theme} onTheme={toggle} onExit={()=>setScreen('home')}/>;
   if(screen==='documents'&&offer)return <OfferForm key={offer} kind={offer} shopName={session.shop.name} theme={theme} onTheme={toggle} onBack={()=>setOffer(null)} onDone={d=>{setIssuedDoc(d);setOffer(null);}}/>;
-  const nav=[{id:'home' as Screen,label:'Accueil',Icon:House},{id:'products' as Screen,label:'Produits',Icon:Package},{id:'stock' as Screen,label:'Stock',Icon:Warehouse},{id:'pos' as Screen,label:'Vendre',Icon:ShoppingCart},{id:'documents' as Screen,label:'Documents',Icon:FileText},{id:'shop' as Screen,label:'Paramètres',Icon:Settings}];
+  if((screen==='stock'||screen==='purchases')&&receiving)return <div className="pos-shell"><header className="pos-header"><div className="pos-brand"><span className="brand-icon"><Warehouse size={22}/></span><div><strong>{session.shop.name}</strong><small>APPROVISIONNEMENT</small></div></div><button className="icon-button" onClick={toggle} aria-label="Changer de thème">{theme==='light'?<Moon size={20}/>:<Sun size={20}/>}</button></header><main className="pos-main products-page"><MovementForm kind="IN" onCancel={()=>setReceiving(false)} onDone={m=>{setReceived(m);setReceiving(false);setScreen(m.reason==='ACHAT'?'purchases':'stock');}}/></main></div>;
+  const nav=[{id:'home' as Screen,label:'Accueil',Icon:House},{id:'products' as Screen,label:'Produits',Icon:Package},{id:'stock' as Screen,label:'Stock',Icon:Warehouse},{id:'purchases' as Screen,label:'Approvisionnements',Icon:Truck},{id:'pos' as Screen,label:'Vendre',Icon:ShoppingCart},{id:'sales' as Screen,label:'Ventes',Icon:ReceiptText},{id:'documents' as Screen,label:'Documents',Icon:FileText},{id:'receivables' as Screen,label:'Débiteurs',Icon:Wallet},{id:'shop' as Screen,label:'Paramètres',Icon:Settings}];
+  const quick=['home','pos','sales','purchases'];
+  const navButton=({id,label,Icon}:typeof nav[number],mobile=false)=><button key={id} className={screen===id?'nav-button selected':'nav-button'} aria-current={screen===id?'page':undefined} aria-label={label} title={label} onClick={()=>navigate(id)}><Icon size={20}/><span>{mobile&&id==='purchases'?'Achats':label}</span></button>;
   return <div className={collapsed?'layout collapsed':'layout'}>
-    <aside className="sidebar"><a className="brand" href="#accueil" onClick={()=>setScreen('home')}><span className="brand-icon"><Box size={24}/></span><span className="brand-label">QuincaPro<small>BG DIGIT</small></span></a>
-      <nav aria-label="Navigation principale">{nav.map(({id,label,Icon})=><button key={id} className={screen===id?'nav-button selected':'nav-button'} aria-current={screen===id?'page':undefined} onClick={()=>{setIssuedDoc(null);setScreen(id);}}><Icon size={20}/><span>{label}</span></button>)}</nav>
+    <aside className="sidebar"><a className="brand" href="#accueil" onClick={()=>navigate('home')}><span className="brand-icon"><Box size={24}/></span><span className="brand-label">QuincaPro<small>BG DIGIT</small></span></a>
+      <nav className="desktop-nav" aria-label="Navigation principale">{nav.map(item=>navButton(item))}</nav><nav className="mobile-quick-nav" aria-label="Accès rapides">{nav.filter(item=>quick.includes(item.id)).map(item=>navButton(item,true))}<button className={'nav-button'+(!quick.includes(screen)?' selected':'')} aria-label="Tous les menus" aria-expanded={mobileMenu} aria-controls="mobile-all-nav" onClick={()=>setMobileMenu(v=>!v)}>{mobileMenu?<X size={20}/>:<Menu size={20}/>}<span>Menu</span></button></nav>{mobileMenu&&<><button type="button" className="mobile-menu-backdrop" aria-label="Fermer le menu" onClick={()=>setMobileMenu(false)}/><nav id="mobile-all-nav" className="mobile-all-nav" aria-label="Tous les modules">{nav.map(item=>navButton(item))}</nav></>}
     </aside>
     <div className="workspace"><header className="topbar"><div className="topbar-title"><button className="icon-button desktop-only" onClick={()=>setCollapsed(!collapsed)} aria-label={collapsed?'Développer le menu':'Réduire le menu'}>{collapsed?<PanelLeftOpen/>:<PanelLeftClose/>}</button><strong>{session.shop.name}</strong></div><div className="topbar-actions"><button className="icon-button" onClick={toggle} aria-label="Changer de thème">{theme==='light'?<Moon size={20}/>:<Sun size={20}/>}</button><button className="icon-button" disabled={busy} onClick={signOut} aria-label="Se déconnecter"><LogOut size={20}/></button></div></header>
     <main id="accueil">{error&&<p className="form-error" role="alert">{error}</p>}
       {screen==='home'&&<><section className="hero"><span className="eyebrow">ESPACE PROPRIÉTAIRE</span><h1>Bienvenue, {session.user.username}</h1><p>{session.shop.slogan||'Achetez. Vendez. Gérez. En toute simplicité.'}</p></section><section className="cards"><article className="card"><span className="tile-icon green"><ShoppingCart/></span><h2>Point de vente</h2><button className="primary" onClick={()=>setScreen('pos')}>Vendre maintenant</button></article><article className="card"><span className="tile-icon green"><ShieldCheck/></span><h2>Session sécurisée</h2><p>Vous êtes connecté à votre boutique.</p></article><article className="card"><span className="tile-icon blue"><Settings/></span><h2>Ma boutique</h2><button className="secondary" onClick={()=>setScreen('shop')}>Paramètres</button></article></section></>}
       {screen==='products'&&<Products/>}
-      {screen==='stock'&&<Stock shop={session.shop}/>}
+      {(screen==='stock'||screen==='purchases')&&<Stock key={screen} shop={session.shop} initialView={screen==='purchases'?'purchases':'history'} initialMovement={received} onReceive={()=>{setReceived(null);setReceiving(true);}} onSection={v=>navigate(v==='purchases'?'purchases':'stock')}/>}
+      {(screen==='receivables'||screen==='sales')&&<Receivables key={screen} ownerId={session.user.id} initialView={screen==='sales'?'sales':'clients'} onSection={v=>navigate(v==='sales'?'sales':'receivables')}/>}
       {screen==='documents'&&<Documents initialDoc={issuedDoc} onNew={kind=>{setIssuedDoc(null);setOffer(kind);}}/>}
       {screen==='shop'&&<div className="products-page"><ShopPanel shop={session.shop} onSaved={shop=>setSession(s=>s?{...s,shop}:s)}/><Branding/></div>}
       <footer>QuincaPro · BG DIGIT — environnement de développement</footer></main></div></div>

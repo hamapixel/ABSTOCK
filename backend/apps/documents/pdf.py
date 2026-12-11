@@ -31,6 +31,7 @@ def render(doc,paper="A4",orientation="portrait"):
     title=ParagraphStyle("title",parent=bold,fontSize=16 if small else 20,leading=23,spaceAfter=5)
     sub=ParagraphStyle("sub",parent=normal,textColor=colors.HexColor("#475569"))
     white=ParagraphStyle("white",parent=bold,textColor=colors.white)
+    white_right=ParagraphStyle("white_right",parent=white,alignment=TA_RIGHT)
     def p(v,style=normal):
         return Paragraph(escape(str(v or "")).replace("\n","<br/>"),style)
     def img(raw,w,h):
@@ -59,7 +60,7 @@ def render(doc,paper="A4",orientation="portrait"):
     if s.get("customer_phone"): story.append(p("Téléphone : "+s["customer_phone"]))
     if doc.kind!="INVOICE": story.append(p("Document non encaissé — ne constitue pas une vente.",sub))
     story.append(Spacer(1,3*mm))
-    rows=[[p(x,white) for x in ("Désignation","Qté / unité","P.U.","Remise","Montant")]]
+    rows=[[p(x,white if i<2 else white_right) for i,x in enumerate(("Désignation","Qté / unité","P.U.","Remise","Montant"))]]
     for line in s["rows"]:
         rows.append([p(line["name"]),p(quantity(line["quantity"])+" "+line["unit"]),p(money(line["price"]),right),p(money(line["discount"]),right),p(money(line["total"]),right_bold)])
     table=Table(rows,colWidths=[width*x for x in (.35,.18,.15,.14,.18)],repeatRows=1,hAlign="LEFT")
@@ -68,7 +69,7 @@ def render(doc,paper="A4",orientation="portrait"):
     values=[("Sous-total",s["subtotal"]),("Remises",s["discount"]),("TOTAL FCFA",doc.total)]
     if doc.kind=="INVOICE": values.extend([("Payé FCFA",s["paid"]),("Reste à payer FCFA",s["remaining"])])
     summary=Table([[p(k,bold),p(money(v),right_bold)] for k,v in values],colWidths=[width*.58,width*.42],hAlign="RIGHT")
-    summary.setStyle(TableStyle([("BACKGROUND",(0,2),(-1,2),colors.HexColor("#e2e8f0")),("LINEBELOW",(0,0),(-1,-1),.25,colors.HexColor("#dbe2ea")),("VALIGN",(0,0),(-1,-1),"TOP")]))
+    summary.setStyle(TableStyle([("BACKGROUND",(0,2),(-1,2),colors.HexColor("#e2e8f0")),("LINEBELOW",(0,0),(-1,-1),.25,colors.HexColor("#dbe2ea")),("VALIGN",(0,0),(-1,-1),"TOP"),("LEFTPADDING",(0,0),(-1,-1),4),("RIGHTPADDING",(0,0),(-1,-1),4)]))
     story.append(KeepTogether([summary]))
     for caption,key in (("Mode de paiement","payment_mode"),("Observation","note"),("Conditions","terms"),("","footer")):
         if s.get(key): story.extend([Spacer(1,3*mm),p((caption+" : " if caption else "")+s[key],sub)])

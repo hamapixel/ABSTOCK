@@ -36,12 +36,22 @@ class SaleSerializer(serializers.ModelSerializer):
     profit=serializers.SerializerMethodField()
     actor_name=serializers.CharField(source="actor.username")
     lines=SaleLineSerializer(many=True)
-    def get_remaining(self,obj): return str(obj.total-obj.paid)
+    net_total=serializers.SerializerMethodField()
+    net_paid=serializers.SerializerMethodField()
+    cancelled=serializers.SerializerMethodField()
+    def current(self,obj):
+        from apps.receivables.services import state
+        if not hasattr(obj,"_current_receivables"): obj._current_receivables=state(obj)
+        return obj._current_receivables
+    def get_net_total(self,obj): return str(self.current(obj)["total"])
+    def get_net_paid(self,obj): return str(self.current(obj)["paid"])
+    def get_cancelled(self,obj): return self.current(obj)["cancelled"]
+    def get_remaining(self,obj): return str(self.current(obj)["remaining"])
     def get_change(self,obj): return str(obj.tendered-obj.paid)
-    def get_profit(self,obj): return str(obj.total-obj.cost)
+    def get_profit(self,obj): return str(self.current(obj)["profit"])
     class Meta:
         model=Sale
-        fields=["id","reference","customer_name","customer_phone","payment_mode","subtotal","discount","total","paid","tendered","remaining","change","cost","profit","actor_name","created_at","lines"]
+        fields=["id","reference","customer_name","customer_phone","payment_mode","subtotal","discount","total","paid","tendered","remaining","change","cost","profit","actor_name","created_at","lines","net_total","net_paid","cancelled"]
 
 class SaleSummarySerializer(SaleSerializer):
     class Meta(SaleSerializer.Meta):

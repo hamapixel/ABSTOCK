@@ -9,4 +9,5 @@ import './products/dialogs.css';
 import './stock/stock.css';
 import './pos/pos.css';
 import './documents/documents.css';
+import './receivables/receivables.css';
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);

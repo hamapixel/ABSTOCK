@@ -20,18 +20,18 @@ def digest(data):
     return hashlib.sha256(json.dumps(data,sort_keys=True,default=str).encode()).hexdigest()
 
 @transaction.atomic
-def record(data,actor,*,sale=False):
+def record(data,actor,*,sale=False,sale_return=False):
     fingerprint=digest(data)
     # Lock the single owner's profile to serialize identical requests, even before product locks.
     from apps.accounts.models import Profile
     Profile.objects.select_for_update().get(user=actor)
     old=Movement.objects.filter(request_id=data["request_id"]).first()
     if old:
-        if old.reason=="VENTE" and not sale: raise ValidationError("Opération réservée au POS.")
+        if (old.reason=="VENTE" and not sale) or (old.reason=="RETOUR_VENTE" and not sale_return): raise ValidationError("Opération réservée au POS.")
         if old.request_hash!=fingerprint: raise ValidationError("Identifiant d'opération déjà utilisé avec d'autres données.")
         return old,False
     kind,reason=data["kind"],data["reason"]
-    if reason not in REASONS[kind] and not (sale and kind=="OUT" and reason=="VENTE"): raise ValidationError("Motif invalide.")
+    if reason not in REASONS[kind] and not (sale and kind=="OUT" and reason=="VENTE") and not (sale_return and kind=="IN" and reason=="RETOUR_VENTE"): raise ValidationError("Motif invalide.")
     purchase=kind=="IN" and reason=="ACHAT"
     supplier=None
     if data.get("supplier"):
@@ -70,7 +70,10 @@ def record(data,actor,*,sale=False):
         after=before+delta
         if after<0 or after>MAX_QTY: raise ValidationError(p.name+" : stock insuffisant ou quantité trop élevée.")
         average=balance.value/before if before else Decimal(p.purchase_price)
-        if kind=="IN":
+        if sale_return and kind=="IN" and reason=="RETOUR_VENTE":
+            amount=r["return_value"]
+            cost=amount/base
+        elif kind=="IN":
             if "unit_cost" not in r: raise ValidationError("Prix d'achat obligatoire pour chaque entrée.")
             cost=r["unit_cost"]/factor
             amount=fcfa(quantity*r["unit_cost"])
