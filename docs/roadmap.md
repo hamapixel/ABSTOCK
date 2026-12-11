@@ -3,7 +3,7 @@
 P01 Fondation : Docker, monolithe Django modulaire, API versionnée, PostgreSQL, React TypeScript, design responsive clair/sombre.
 P02 Authentification : connexion simple, propriétaire unique, sécurité et boutique (sans vendeur ni double authentification).
 P03 Produits : catalogue paginé, recherche instantanée, unités, conditionnements, création individuelle ET multiligne, import/export Excel.
-P04 Stock : entrées et sorties multiligne, achats, fournisseurs et inventaire.
+P04 Stock : approvisionnement multiligne (achats et entrées), sorties exceptionnelles, fournisseurs et inventaire. Les ventes et retours clients génèrent automatiquement leurs mouvements.
 P05 POS : catalogue sans longue liste déroulante, panier, ventes, paiements et raccourcis.
 P06 Documents : factures, devis, proformas, identité et impression.
 P07 Recouvrement : débiteurs, encaissements, annulations, remboursements.
