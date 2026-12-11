@@ -1,27 +1,34 @@
-import {beforeEach,describe,expect,it,vi} from 'vitest';
-vi.mock('sweetalert2',()=>({default:{fire:vi.fn()}}));
-import Swal from 'sweetalert2';
-import {showSuccess,showProblem} from './feedback';
-const fire=vi.mocked(Swal.fire);
-type Result=ReturnType<typeof Swal.fire>;
+import {describe,expect,it} from 'vitest';
+import type {SweetAlertOptions} from 'sweetalert2';
+import {createFeedback} from './feedbackCore';
+
 describe('SweetAlert2 feedback isolation',()=>{
- beforeEach(()=>fire.mockReset());
  it('accepts a SweetAlert2 thenable without a catch method',async()=>{
+  const calls:SweetAlertOptions[]=[];
   const thenable={then(resolve:(value:unknown)=>void){resolve({isConfirmed:true});}};
-  fire.mockReturnValue(thenable as unknown as Result);
-  await expect(showSuccess('Versement enregistré','115 000 FCFA')).resolves.toBeUndefined();
-  expect(fire).toHaveBeenCalledWith(expect.objectContaining({icon:'success',title:'Versement enregistré',toast:true}));
-  await expect(showProblem('Montant invalide')).resolves.toBeUndefined();
-  expect(fire).toHaveBeenLastCalledWith(expect.objectContaining({icon:'warning',text:'Montant invalide'}));
+  const {showSuccess,showProblem}=createFeedback(options=>{
+   calls.push(options);
+   return thenable as unknown as PromiseLike<unknown>;
+  });
+  await showSuccess('Versement enregistré','115 000 FCFA');
+  expect(calls[0]).toMatchObject({icon:'success',title:'Versement enregistré',toast:true});
+  await showProblem('Montant invalide');
+  expect(calls[1]).toMatchObject({icon:'warning',text:'Montant invalide'});
  });
  it('does not throw when the notification fails synchronously',async()=>{
-  fire.mockImplementation(()=>{throw new Error('Notification indisponible');});
-  await expect(showSuccess('Vente enregistrée')).resolves.toBeUndefined();
-  await expect(showProblem('Erreur')).resolves.toBeUndefined();
+  let calls=0;
+  const {showSuccess,showProblem}=createFeedback(()=>{calls++;throw new Error('Notification indisponible');});
+  const a=showSuccess('Vente enregistrée');
+  expect(calls).toBe(0);
+  expect(await a).toBeUndefined();
+  expect(await showProblem('Erreur')).toBeUndefined();
+  expect(calls).toBe(2);
  });
- it('absorbs a rejected notification without propagating a transaction error',async()=>{
-  fire.mockImplementation(()=>Promise.reject(new Error('Erreur UI')) as Result);
-  await expect(showSuccess('Versement enregistré')).resolves.toBeUndefined();
-  await expect(showProblem('Résultat non confirmé')).resolves.toBeUndefined();
+ it('absorbs rejected notifications without propagating a transaction error',async()=>{
+  let calls=0;
+  const {showSuccess,showProblem}=createFeedback(()=>{calls++;return Promise.reject(new Error('Erreur UI'));});
+  expect(await showSuccess('Versement enregistré')).toBeUndefined();
+  expect(await showProblem('Résultat non confirmé')).toBeUndefined();
+  expect(calls).toBe(2);
  });
 });
