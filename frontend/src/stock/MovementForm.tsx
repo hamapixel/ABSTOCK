@@ -1,3 +1,4 @@
+import {showSuccess} from '../components/feedback';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {Plus,Minus,Trash2,Save,Search,PackagePlus,Package,ShoppingCart,Truck,Wallet} from 'lucide-react';
 import Swal from 'sweetalert2';
@@ -29,7 +30,7 @@ export default function MovementForm({kind,onDone,onCancel}:{kind:Kind;onDone:(m
  try{const result=await Swal.fire({title:'Valider '+kinds[kind].toLowerCase()+' ?',text:'Le stock sera actualisé. Vérifiez les quantités avant de confirmer.',icon:'question',showCancelButton:true,confirmButtonText:'Valider',cancelButtonText:'Annuler',focusCancel:true,heightAuto:false,customClass:{popup:'quinca-dialog'}});if(!result.isConfirmed)return;
  const body={kind,reason,note,supplier:supplier?.id??null,paid:String(paid),payment_mode:paid>0?mode:'',lines:inputLines(rows,kind)};
  const hash=JSON.stringify(body);if(lastPayload.current&&lastPayload.current!==hash)key.current=crypto.randomUUID();lastPayload.current=hash;
- const movement=await request<Movement>('stock/movements/','POST',{...body,request_id:key.current});onDone(movement);
+ const movement=await request<Movement>('stock/movements/','POST',{...body,request_id:key.current});onDone(movement);showSuccess('Mouvement enregistré',movement.reference);
  }catch(e){setError(errorText(e));}finally{setBusy(false);}}
  const metadata=<>{/* Motif et fournisseur */}{kind==='OUT'&&<p className="muted">Réservé aux pertes, casses, consommations internes et retours fournisseurs. Pour vendre, utilisez le POS.</p>}{kind==='IN'&&reason==='RETOUR'&&<p className="muted">Pour un retour lié à une vente client, utilisez Débiteurs → Toutes les ventes → Retour partiel ou Annuler la vente.</p>} <div className="fields-grid"><label>Motif<select value={reason} onChange={e=>setReason(e.target.value)}>{manualReasons(kind).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label><label>Observation<input maxLength={500} value={note} onChange={e=>setNote(e.target.value)}/></label></div>
  {kind!=='COUNT'&&<div className="stock-section"><div className="section-top"><strong>Fournisseur {supplier?'· '+supplier.name:'(facultatif hors crédit)'}</strong><div className="product-actions"><button type="button" className="secondary" onClick={()=>setShowSupplier(v=>!v)}><Search size={16}/> Choisir</button><button type="button" className="secondary" onClick={()=>setNewSupplier(v=>!v)}><Plus size={16}/> Nouveau</button>{supplier&&<button type="button" className="secondary" onClick={()=>setSupplier(null)}>Retirer</button>}</div></div>

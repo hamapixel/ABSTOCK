@@ -107,3 +107,64 @@ class DocumentsTests(TestCase):
                     for col in (2,3,4):
                         self.assertEqual(table[0][col].style.alignment,TA_RIGHT)
                         self.assertEqual(table[1][col].style.alignment,TA_RIGHT)
+
+    def test_login_logo_public_read_only_and_private_branding(self):
+        from .models import Branding
+        from django.test import Client
+        public=Client()
+        url="/api/v1/auth/logo/"
+        self.assertEqual(public.get(url).status_code,404)
+        self.assertFalse(Branding.objects.exists())
+        for field in ("logo","header"):
+            buf=BytesIO();Image.new("RGB",(100,30),"blue" if field=="logo" else "red").save(buf,format="PNG")
+            response=self.client.post(f"/api/v1/documents/settings/{field}/",{"file":SimpleUploadedFile("image.png",buf.getvalue())},format="multipart")
+            self.assertEqual(response.status_code,200,response.data)
+        logo=bytes(Branding.objects.get(pk=1).logo)
+        result=public.get(url)
+        self.assertEqual(result.status_code,200)
+        self.assertEqual(result.content,logo)
+        self.assertEqual(result["Content-Type"],"image/jpeg")
+        self.assertEqual(result["X-Content-Type-Options"],"nosniff")
+        self.assertIn("no-store",result["Cache-Control"])
+        self.assertEqual(public.head(url).status_code,200)
+        self.assertEqual(public.post(url).status_code,405)
+        self.assertEqual(public.delete(url).status_code,405)
+        for path in ("documents/settings/","documents/settings/logo/","documents/settings/header/","documents/"):
+            self.assertIn(public.get("/api/v1/"+path).status_code,[401,403])
+        self.assertEqual(bytes(Branding.objects.get(pk=1).logo),logo)
+        self.client.delete("/api/v1/documents/settings/logo/")
+        self.assertEqual(public.get(url).status_code,404)
+
+    def test_compact_invoice_fifteen_lines_a5(self):
+        import re
+        from reportlab.platypus import Table
+        from unittest.mock import patch
+        from .pdf import render
+        for field in ("logo","header"):
+            buf=BytesIO();Image.new("RGB",(240,60),"blue").save(buf,format="PNG")
+            r=self.client.post(f"/api/v1/documents/settings/{field}/",{"file":SimpleUploadedFile("image.png",buf.getvalue())},format="multipart")
+            self.assertEqual(r.status_code,200,r.data)
+        body={"request_id":str(uuid4()),"paid":"100","tendered":"100","payment_mode":"ESPECES","customer_name":"Client","customer_phone":"76000000","lines":[self.line() for _ in range(15)]}
+        r=self.client.post("/api/v1/sales/",body,format="json")
+        self.assertEqual(r.status_code,201,r.data)
+        doc=Document.objects.get(sale_id=r.data["id"])
+        self.assertEqual(len(doc.snapshot["rows"]),15)
+        original=doc.snapshot.copy()
+        with patch("apps.documents.pdf.Table",wraps=Table) as factory:
+            pdf=render(doc,"A5","portrait",printed_by="admin")
+            self.assertEqual(len(re.findall(rb"/Type\s*/Page\b",pdf)),1)
+            table=next(c.args[0] for c in factory.call_args_list if c.kwargs.get("repeatRows")==1)
+            self.assertEqual(len(table),16)
+            self.assertGreaterEqual(table[1][0].style.fontSize,10)
+            self.assertGreaterEqual(table[1][4].style.fontSize,10)
+        doc.refresh_from_db();self.assertEqual(doc.snapshot,original)
+    def test_long_multiline_document_preserves_all_rows(self):
+        import re
+        from .pdf import render
+        body=self.offer("QUOTE",lines=[self.line() for _ in range(60)])
+        r=self.client.post("/api/v1/documents/",body,format="json")
+        self.assertEqual(r.status_code,201,r.data)
+        doc=Document.objects.get(pk=r.data["id"])
+        pdf=render(doc,"A5","portrait",printed_by="admin")
+        self.assertGreater(len(re.findall(rb"/Type\s*/Page\b",pdf)),1)
+        self.assertEqual(len(doc.snapshot["rows"]),60)

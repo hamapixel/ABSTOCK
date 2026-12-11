@@ -1,0 +1,3 @@
+import {describe,it,expect} from 'vitest';
+import {chartMax,barPercent,dateLabel} from './types';
+describe('dashboard charts',()=>{it('scales positive and negative amounts exactly',()=>{const max=chartMax([{date:'2026-12-01',sales:'-100',expenses:'50'}]);expect(max).toBe(100n);expect(barPercent('-100',max)).toBe(100);expect(barPercent('50',max)).toBe(50);});it('handles empty data and exact huge values',()=>{expect(chartMax([])).toBe(1n);expect(barPercent('0',1n)).toBe(0);expect(barPercent('999999999999999999999999',999999999999999999999999n)).toBe(100);});it('formats dates without timezone conversion',()=>expect(dateLabel('2026-12-01')).toBe('01/12'));});

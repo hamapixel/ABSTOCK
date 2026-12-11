@@ -94,6 +94,9 @@ def opening(request):
 @api_view(["GET"])
 @permission_classes([OwnerOnly])
 def summary(request):
+    return Response(stock_summary())
+
+def stock_summary():
     qs=Product.objects.filter(active=True)
     # Existing opening movements retain their original acquisition cost, not later catalog price edits.
     from django.db.models import OuterRef,Subquery,ExpressionWrapper
@@ -102,7 +105,7 @@ def summary(request):
     from django.db.models.functions import Round
     value=Coalesce(F("valuation__value"),Round(ExpressionWrapper(F("quantity")*opening_cost,output_field=money)),output_field=money)
     total=qs.aggregate(total=Sum(value))["total"] or 0
-    return Response({"products":qs.count(),"out":qs.filter(quantity=0).count(),"low":qs.filter(quantity__gt=0,quantity__lte=F("threshold")).count(),"value":str(fcfa(__import__("decimal").Decimal(total)))})
+    return {"products":qs.count(),"out":qs.filter(quantity=0).count(),"low":qs.filter(quantity__gt=0,quantity__lte=F("threshold")).count(),"value":str(fcfa(__import__("decimal").Decimal(total)))}
 
 def purchases_query(request):
     qs=movement_query(request).filter(kind="IN",reason="ACHAT")

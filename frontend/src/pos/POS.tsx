@@ -1,3 +1,4 @@
+import {showSuccess} from '../components/feedback';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import {ArrowLeft,Box,Search,Barcode,ShoppingCart,Plus,Minus,Trash2,History,PackagePlus,Truck,Moon,Sun,ChevronLeft,ChevronRight,CheckCircle,Eye,UserRound,Wallet,Package,ArrowDown} from 'lucide-react';
 import Swal from 'sweetalert2';
@@ -42,7 +43,7 @@ export default function POS({ownerId,shop,theme,onTheme,onExit}:Props){
    if(!sale||!sale.id||!sale.reference||!Array.isArray(sale.lines))throw Error('Réponse de vente incomplète.');
    // Persist clearing before allowing another checkout.
    saveDraft(sessionStorage,storageKey,emptyDraft());
-   setSelected(sale);setRows([]);setName('');setPhone('');setPay('all');setCustom('');setMode('ESPECES');setCash('');setPending(null);setStorageError('');setRefresh(x=>x+1);setView('receipt');setMobileTab('catalog');
+   setSelected(sale);setRows([]);setName('');setPhone('');setPay('all');setCustom('');setMode('ESPECES');setCash('');setPending(null);setStorageError('');setRefresh(x=>x+1);setView('receipt');setMobileTab('catalog');showSuccess('Vente enregistrée',sale.reference);
   }catch(e){
    if(isDefinitiveRejection(e)){
     try{saveDraft(sessionStorage,storageKey,{...snapshot(),pending:null});setPending(null);setStorageError('');setError(errorText(e));}

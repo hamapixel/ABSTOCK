@@ -1,6 +1,7 @@
 from django.db import transaction,IntegrityError
 from django.db.models import Q
 from django.http import HttpResponse
+from django.views.decorators.http import require_safe
 from rest_framework.decorators import api_view,permission_classes
 from rest_framework.response import Response
 from rest_framework.pagination import PageNumberPagination
@@ -8,7 +9,7 @@ from rest_framework import serializers
 from apps.products.views import OwnerOnly
 from apps.products.photos import prepare_photo
 from apps.accounts.models import Profile, SecurityEvent
-from .models import Document
+from .models import Document,Branding
 from .serializers import OfferInput,DocumentDetail,DocumentSummary
 from .services import branding,issue_offer
 
@@ -17,6 +18,17 @@ def image_response(content):
     r=HttpResponse(bytes(content),content_type="image/jpeg")
     r["Cache-Control"]="private, no-store";r["X-Content-Type-Options"]="nosniff"
     return r
+
+# The company logo is intentionally public on the sign-in screen.
+# Read only, no creation on anonymous requests, no header or other business data.
+@require_safe
+def login_logo(request):
+    content=Branding.objects.filter(pk=1).values_list("logo",flat=True).first()
+    if not content:
+        response=HttpResponse(status=404)
+        response["Cache-Control"]="no-store"
+        return response
+    return image_response(content)
 
 @api_view(["GET","PATCH"])
 @permission_classes([OwnerOnly])
@@ -88,7 +100,7 @@ def pdf(request,pk):
     paper=request.query_params.get("paper","A4");orientation=request.query_params.get("orientation","portrait")
     if paper not in ("A4","A5") or orientation not in ("portrait","landscape"): return Response({"error":"Format invalide."},status=400)
     from .pdf import render
-    result=HttpResponse(render(obj,paper,orientation),content_type="application/pdf")
+    result=HttpResponse(render(obj,paper,orientation,printed_by=request.user.get_full_name() or request.user.username),content_type="application/pdf")
     disposition="attachment" if request.query_params.get("download")=="1" else "inline"
     result["Content-Disposition"]=f'{disposition}; filename="{obj.reference}.pdf"'
     result["Cache-Control"]="private, no-store"

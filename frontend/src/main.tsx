@@ -11,4 +11,6 @@ import './pos/pos.css';
 import './documents/documents.css';
 import './receivables/receivables.css';
 import './finance/finance.css';
+import './dashboard/dashboard.css';
+import './versements/versements.css';
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
