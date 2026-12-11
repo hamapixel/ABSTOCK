@@ -28,8 +28,14 @@ def render(doc,paper="A4",orientation="portrait",printed_by=""):
     bold=ParagraphStyle("bold",parent=normal,fontName="Helvetica-Bold")
     right=ParagraphStyle("right",parent=normal,alignment=TA_RIGHT)
     right_bold=ParagraphStyle("right_bold",parent=bold,alignment=TA_RIGHT)
-    title=ParagraphStyle("title",parent=bold,fontSize=14 if small else 18,leading=16 if small else 21,spaceAfter=2)
+    # Print typography is in points, independent of browser zoom.
+    header_fs=12 if small else 13
+    title=ParagraphStyle("title",parent=bold,fontSize=18 if small else 24,leading=20 if small else 27,spaceAfter=2,textColor=colors.black)
     doc_title=ParagraphStyle("doc_title",parent=title,alignment=TA_RIGHT)
+    header_meta=ParagraphStyle("header_meta",parent=normal,fontSize=header_fs,leading=header_fs+2,textColor=colors.black)
+    header_bold=ParagraphStyle("header_bold",parent=header_meta,fontName="Helvetica-Bold")
+    header_right=ParagraphStyle("header_right",parent=header_meta,alignment=TA_RIGHT)
+    header_right_bold=ParagraphStyle("header_right_bold",parent=header_bold,alignment=TA_RIGHT)
     sub=ParagraphStyle("sub",parent=normal,textColor=colors.HexColor("#263343"))
     white=ParagraphStyle("white",parent=bold,textColor=colors.white)
     white_right=ParagraphStyle("white_right",parent=white,alignment=TA_RIGHT)
@@ -51,11 +57,11 @@ def render(doc,paper="A4",orientation="portrait",printed_by=""):
         story.extend([img(doc.header,width,(15 if small else 22)*mm),Spacer(1,2*mm)])
     info=[p(shop["name"],title)]
     for value in (shop.get("slogan"),shop.get("address")," · ".join(x for x in (shop.get("phone"),shop.get("email")) if x)," · ".join(f"{k.upper()} : {shop[k]}" for k in ("nif","rccm") if shop.get(k))):
-        if value: info.append(p(value,sub))
+        if value: info.append(p(value,header_meta))
     label={"INVOICE":"FACTURE","QUOTE":"DEVIS","PROFORMA":"FACTURE PROFORMA"}[doc.kind]
-    identity=[p(label,doc_title),p(doc.reference,right_bold),p(timezone.localtime(doc.issued_at).strftime("%d/%m/%Y à %H:%M"),right)]
-    if s.get("sale_reference"): identity.append(p(s["sale_reference"],right))
-    if s.get("valid_until"): identity.append(p("Valable jusqu'au : "+s["valid_until"],right))
+    identity=[p(label,doc_title),p(doc.reference,header_right_bold),p(timezone.localtime(doc.issued_at).strftime("%d/%m/%Y à %H:%M"),header_right)]
+    if s.get("sale_reference"): identity.append(p(s["sale_reference"],header_right))
+    if s.get("valid_until"): identity.append(p("Valable jusqu'au : "+s["valid_until"],header_right))
     if doc.logo:
         logo_width=18*mm if small else 24*mm
         story.append(plain_table([[img(doc.logo,logo_width-3*mm,logo_width-3*mm),info,identity]],[logo_width,width*.56-logo_width,width*.44]))
@@ -63,11 +69,11 @@ def render(doc,paper="A4",orientation="portrait",printed_by=""):
         story.append(plain_table([[info,identity]],[width*.56,width*.44]))
     story.append(Spacer(1,2*mm))
     payment_labels={"ESPECES":"Espèces","MOBILE":"Mobile Money","VIREMENT":"Virement","CHEQUE":"Chèque"}
-    client=[p("Client : "+(doc.customer_name or "Client comptant"),bold)]
-    if s.get("customer_phone"): client.append(p("Tél. : "+s["customer_phone"],sub))
+    client=[p("Client : "+(doc.customer_name or "Client comptant"),header_bold)]
+    if s.get("customer_phone"): client.append(p("Tél. : "+s["customer_phone"],header_meta))
     details=[]
-    if s.get("payment_mode"): details.append(p("Paiement : "+payment_labels.get(s["payment_mode"],s["payment_mode"]),right))
-    if doc.kind!="INVOICE": details.append(p("Document non encaissé",right))
+    if s.get("payment_mode"): details.append(p("Paiement : "+payment_labels.get(s["payment_mode"],s["payment_mode"]),header_right_bold))
+    if doc.kind!="INVOICE": details.append(p("Document non encaissé",header_right))
     story.append(plain_table([[client,details]],[width*.57,width*.43]))
     story.append(Spacer(1,2*mm))
     rows=[[p(x,white if i<2 else white_right) for i,x in enumerate(("Désignation","Qté / unité","P.U.","Remise","Montant"))]]

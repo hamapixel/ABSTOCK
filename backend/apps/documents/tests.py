@@ -168,3 +168,30 @@ class DocumentsTests(TestCase):
         pdf=render(doc,"A5","portrait",printed_by="admin")
         self.assertGreater(len(re.findall(rb"/Type\s*/Page\b",pdf)),1)
         self.assertEqual(len(doc.snapshot["rows"]),60)
+
+    def test_invoice_header_readable_in_four_formats(self):
+        from unittest.mock import patch
+        from reportlab.platypus import Paragraph
+        from reportlab.lib import colors
+        from .pdf import render
+        response=self.client.patch("/api/v1/shop/",{"name":"QuincaPro","address":"Sogoniko","phone":"76000000","email":"contact@example.com"},format="json")
+        self.assertEqual(response.status_code,200)
+        body={"request_id":str(uuid4()),"paid":"100","tendered":"100","payment_mode":"ESPECES","customer_name":"Client","customer_phone":"76000001","lines":[self.line()]}
+        r=self.client.post("/api/v1/sales/",body,format="json")
+        self.assertEqual(r.status_code,201,r.data)
+        doc=Document.objects.get(sale_id=r.data["id"])
+        for paper,title_size,meta_size in (("A5",18,12),("A4",24,13)):
+            for orientation in ("portrait","landscape"):
+                with self.subTest(paper=paper,orientation=orientation),patch("apps.documents.pdf.Paragraph",wraps=Paragraph) as factory:
+                    data=render(doc,paper,orientation)
+                    self.assertTrue(data.startswith(b"%PDF"))
+                    styles={c.args[0]:c.args[1] for c in factory.call_args_list}
+                    for label in ("QuincaPro","FACTURE"):
+                        self.assertEqual(styles[label].fontSize,title_size)
+                        self.assertEqual(styles[label].fontName,"Helvetica-Bold")
+                        self.assertEqual(styles[label].textColor,colors.black)
+                    for label in ("Sogoniko","76000000 · contact@example.com",doc.reference,"Client : Client","Tél. : 76000001","Paiement : Espèces"):
+                        self.assertEqual(styles[label].fontSize,meta_size)
+                        self.assertEqual(styles[label].textColor,colors.black)
+                    self.assertEqual(styles[doc.reference].fontName,"Helvetica-Bold")
+                    self.assertEqual(styles["Paiement : Espèces"].fontName,"Helvetica-Bold")
