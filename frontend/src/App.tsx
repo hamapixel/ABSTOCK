@@ -1,5 +1,5 @@
 import { useEffect,useState } from 'react';
-import { Box, Package, Warehouse, ShoppingCart, FileText, Wallet, House, Moon, Sun, ShieldCheck, Settings, LogOut, PanelLeftClose, PanelLeftOpen, Truck, ReceiptText, Menu, X, ChartNoAxesCombined } from 'lucide-react';
+import { Box, Package, Warehouse, ShoppingCart, FileText, Wallet, House, Moon, Sun, Settings, LogOut, PanelLeftClose, PanelLeftOpen, Truck, ReceiptText, Menu, X, ChartNoAxesCombined } from 'lucide-react';
 import { resolveTheme,type Theme } from './theme';
 import { api,type Session } from './auth';
 import Login from './Login';
@@ -12,6 +12,7 @@ import Documents from './documents/Documents';
 import Branding from './documents/Branding';
 import Receivables from './receivables/Receivables';
 import Finance from './finance/Finance';
+import Dashboard from './dashboard/Dashboard';
 import OfferForm from './documents/OfferForm';
 import type {Doc} from './documents/types';
 import { ShopPanel } from './Admin';
@@ -21,13 +22,14 @@ type Screen='home'|'shop'|'products'|'stock'|'pos'|'documents'|'receivables'|'sa
 export default function App(){
   const [theme,setTheme]=useState<Theme>(initialTheme),[session,setSession]=useState<Session|null>(null),[error,setError]=useState(''),[retry,setRetry]=useState(0),[screen,setScreen]=useState<Screen>(()=>window.location.hash==='#pos'?'pos':'home'),[collapsed,setCollapsed]=useState(false),[busy,setBusy]=useState(false);
   const [mobileMenu,setMobileMenu]=useState(false);
+  const [stockNotices,setStockNotices]=useState(false);
   const [receiving,setReceiving]=useState(false),[received,setReceived]=useState<Movement|null>(null);
   const [offer,setOffer]=useState<'QUOTE'|'PROFORMA'|null>(null),[issuedDoc,setIssuedDoc]=useState<Doc|null>(null);
   useEffect(()=>{document.documentElement.dataset.theme=theme;try{localStorage.setItem('quincapro-theme',theme);}catch{}},[theme]);
   useEffect(()=>{const controller=new AbortController();setError('');api<Session>('auth/session/','GET',undefined,controller.signal).then(s=>{if(!controller.signal.aborted)setSession(s);}).catch(()=>{if(!controller.signal.aborted)setError('Serveur indisponible.');});return()=>controller.abort();},[retry]);
   useEffect(()=>{if(session?.user){if(screen==='pos')window.history.replaceState(null,'','#pos');else if(window.location.hash==='#pos')window.history.replaceState(null,'','#accueil');}},[screen,session?.user]);
   useEffect(()=>{if(!mobileMenu)return;const close=(e:KeyboardEvent)=>{if(e.key==='Escape')setMobileMenu(false);};window.addEventListener('keydown',close);return()=>window.removeEventListener('keydown',close);},[mobileMenu]);
-  function navigate(id:Screen){setMobileMenu(false);setIssuedDoc(null);setReceived(null);setReceiving(false);setOffer(null);setScreen(id);}
+  function navigate(id:Screen){setStockNotices(false);setMobileMenu(false);setIssuedDoc(null);setReceived(null);setReceiving(false);setOffer(null);setScreen(id);}
   function toggle(){setTheme(t=>t==='light'?'dark':'light');}
   async function signOut(){if(busy)return;setBusy(true);setError('');try{await api('auth/logout/','POST');setSession(s=>s?{...s,user:null}:null);navigate('home');}catch{setError('Déconnexion non confirmée. Réessayez.');}finally{setBusy(false);}}
   if(!session)return <main className="login-page"><section className="login-card"><h1>QuincaPro</h1><p role="status">{error||'Connexion au serveur…'}</p>{error&&<button className="primary" onClick={()=>setRetry(n=>n+1)}>Réessayer</button>}</section></main>;
@@ -44,9 +46,9 @@ export default function App(){
     </aside>
     <div className="workspace"><header className="topbar"><div className="topbar-title"><button className="icon-button desktop-only" onClick={()=>setCollapsed(!collapsed)} aria-label={collapsed?'Développer le menu':'Réduire le menu'}>{collapsed?<PanelLeftOpen/>:<PanelLeftClose/>}</button><strong>{session.shop.name}</strong></div><div className="topbar-actions"><button className="icon-button" onClick={toggle} aria-label="Changer de thème">{theme==='light'?<Moon size={20}/>:<Sun size={20}/>}</button><button className="icon-button" disabled={busy} onClick={signOut} aria-label="Se déconnecter"><LogOut size={20}/></button></div></header>
     <main id="accueil">{error&&<p className="form-error" role="alert">{error}</p>}
-      {screen==='home'&&<><section className="hero"><span className="eyebrow">ESPACE PROPRIÉTAIRE</span><h1>Bienvenue, {session.user.username}</h1><p>{session.shop.slogan||'Achetez. Vendez. Gérez. En toute simplicité.'}</p></section><section className="cards"><article className="card"><span className="tile-icon green"><ShoppingCart/></span><h2>Point de vente</h2><button className="primary" onClick={()=>setScreen('pos')}>Vendre maintenant</button></article><article className="card"><span className="tile-icon green"><ShieldCheck/></span><h2>Session sécurisée</h2><p>Vous êtes connecté à votre boutique.</p></article><article className="card"><span className="tile-icon blue"><Settings/></span><h2>Ma boutique</h2><button className="secondary" onClick={()=>setScreen('shop')}>Paramètres</button></article></section></>}
+      {screen==='home'&&<Dashboard username={session.user.username} onNavigate={navigate} onReceive={()=>{navigate('purchases');setReceiving(true);}} onNotifications={()=>{navigate('stock');setStockNotices(true);}}/>}
       {screen==='products'&&<Products/>}
-      {(screen==='stock'||screen==='purchases')&&<Stock key={screen} shop={session.shop} initialView={screen==='purchases'?'purchases':'history'} initialMovement={received} onReceive={()=>{setReceived(null);setReceiving(true);}} onSection={v=>navigate(v==='purchases'?'purchases':'stock')}/>}
+      {(screen==='stock'||screen==='purchases')&&<Stock key={screen} shop={session.shop} initialView={screen==='purchases'?'purchases':stockNotices?'notices':'history'} initialMovement={received} onReceive={()=>{setReceived(null);setReceiving(true);}} onSection={v=>navigate(v==='purchases'?'purchases':'stock')}/>}
       {(screen==='receivables'||screen==='sales')&&<Receivables key={screen} ownerId={session.user.id} initialView={screen==='sales'?'sales':'clients'} onSection={v=>navigate(v==='sales'?'sales':'receivables')}/>}
       {screen==='documents'&&<Documents initialDoc={issuedDoc} onNew={kind=>{setIssuedDoc(null);setOffer(kind);}}/>}
       {screen==='finance'&&<Finance ownerId={session.user.id}/>}
