@@ -22,3 +22,15 @@
 @media(max-width:700px){.print-dialog{width:calc(100% - 12px);max-height:calc(100dvh - 12px)}.internal-pdf-pages{padding:5px;max-height:58dvh}}
 
 .print-dialog select{width:100%;min-width:0;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:10px;min-height:44px;font:inherit}.print-dialog .swal2-container{position:absolute;inset:0}.print-dialog .document-toolbar a{align-self:end}
+
+/* On-demand print preview: the ordinary detail view has no embedded paper. */
+.document-row,.document-head{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr) 96px}
+.document-row-actions{justify-content:flex-end;gap:6px}.document-row-actions .icon-button{width:42px;min-height:42px}
+.document-detail h2{display:flex;align-items:center;gap:8px}
+.document-detail-lines{margin:16px 0;min-width:0}
+.document-detail-row{display:grid;grid-template-columns:minmax(0,1.8fr) repeat(4,minmax(0,1fr));gap:10px;align-items:center;padding:10px 5px;border-bottom:1px solid var(--border);font-size:13px;overflow-wrap:anywhere}
+.document-detail-row>*:nth-child(n+3){text-align:right}
+.document-detail-head{font-weight:700;color:var(--muted);font-size:12px}
+.print-dialog .internal-pdf-pages{max-height:65dvh;align-content:start}
+.print-dialog .internal-pdf-pages img{width:auto!important;max-height:61dvh;max-width:100%;object-fit:contain}
+@media(max-width:700px){.document-row{grid-template-columns:1fr auto}.document-row-actions{grid-column:1/-1}.document-detail-head{display:none}.document-detail-row{grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--border);border-radius:10px;margin:8px 0;padding:10px}.document-detail-row>strong:first-child{grid-column:1/-1}.document-detail-row>*:nth-child(n+3){text-align:left}.document-detail-row>strong:last-child{text-align:right}.print-dialog .internal-pdf-pages img{max-height:52dvh}}
